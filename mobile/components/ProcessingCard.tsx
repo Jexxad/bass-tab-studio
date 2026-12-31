@@ -6,7 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } fr
 
 import { useTabStore, type Job } from '@/store/useTabStore';
 import { ApiError, errorText, getStatus } from '@/utils/api';
-import { C } from '@/utils/theme';
+import { C, EASE, F } from '@/utils/theme';
 import type { JobStage } from '@/utils/types';
 import { Button, IconButton, s } from './ui';
 
@@ -23,15 +23,15 @@ function StageRow({ label, state }: { label: string; state: 'done' | 'active' | 
   }, [state, pulse]);
   const dot = useAnimatedStyle(() => ({ opacity: pulse.value }));
   return (
-    <View style={[s.row, { minHeight: 26 }]}>
+    <View style={[s.row, { minHeight: 28 }]}>
       <Animated.View style={dot}>
         <Ionicons
           name={state === 'done' ? 'checkmark-circle' : state === 'active' ? 'ellipse' : 'ellipse-outline'}
           size={16}
-          color={state === 'waiting' ? C.line : C.mint}
+          color={state === 'waiting' ? C.track : C.text}
         />
       </Animated.View>
-      <Text style={{ color: state === 'waiting' ? C.dim : C.text, fontSize: 14, fontWeight: state === 'active' ? '600' : '400' }}>{label}</Text>
+      <Text style={{ color: state === 'waiting' ? C.dim : C.text, fontSize: 14, fontFamily: state === 'active' ? F.medium : F.sans }}>{label}</Text>
     </View>
   );
 }
@@ -85,9 +85,9 @@ export function ProcessingCard({ job }: { job: Job }) {
 
   const fill = useSharedValue(progress);
   useEffect(() => {
-    fill.value = withTiming(progress, { duration: 600 });
+    fill.value = withTiming(progress, { duration: 500, easing: EASE });
   }, [progress, fill]);
-  const bar = useAnimatedStyle(() => ({ width: `${fill.value}%` }));
+  const bar = useAnimatedStyle(() => ({ transform: [{ translateX: `${fill.value - 100}%` }] }));
 
   const confirmStop = () =>
     Alert.alert('Stop following this import?', 'The transcription will not be added to your library.', [
@@ -128,9 +128,9 @@ export function ProcessingCard({ job }: { job: Job }) {
 }
 
 const st = StyleSheet.create({
-  card: { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.line, padding: 16, gap: 12 },
-  title: { color: C.text, fontSize: 16, fontWeight: '700', flex: 1 },
-  percent: { color: C.mint, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  track: { height: 6, borderRadius: 3, backgroundColor: C.raised, overflow: 'hidden' },
-  fill: { height: 6, borderRadius: 3, backgroundColor: C.mint },
+  card: { backgroundColor: C.card, borderRadius: 12, padding: 16, gap: 12 },
+  title: { color: C.text, fontSize: 16, fontFamily: F.medium, flex: 1 },
+  percent: { color: C.text, fontSize: 14, fontFamily: F.mono },
+  track: { height: 4, borderRadius: 2, backgroundColor: C.raised, overflow: 'hidden' },
+  fill: { height: 4, borderRadius: 2, backgroundColor: C.text },
 });

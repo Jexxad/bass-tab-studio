@@ -8,15 +8,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlphaTabWebView, type AlphaTabHandle } from '@/components/AlphaTabWebView';
 import { FretboardView } from '@/components/FretboardView';
 import { NoteEditorModal, TECHNIQUE_LABELS } from '@/components/NoteEditorModal';
-import { MIXES, TransportDock } from '@/components/TransportDock';
+import { MIXES, TransportDock, type Panel } from '@/components/TransportDock';
 import { TuningModal } from '@/components/TuningModal';
-import { Button, IconButton, s, Sheet } from '@/components/ui';
+import { Button, FretboardGlyph, IconButton, s, Sheet } from '@/components/ui';
 import { useTabStore, type Song } from '@/store/useTabStore';
 import { toAlphaTex } from '@/utils/alphaTex';
 import { errorText, resolveUrl } from '@/utils/api';
 import { shareAlphaTex, shareGp5, sharePdf } from '@/utils/exportSong';
 import { localStem, STEMS, stemsOnDisk, type Stem } from '@/utils/offlineCache';
-import { C } from '@/utils/theme';
+import { C, F } from '@/utils/theme';
 import { absSlot, activeNotes, buildTimeline, SLOTS, slotToTime, timeToSlot } from '@/utils/timing';
 import { noteName, TUNING_LABELS } from '@/utils/tunings';
 import type { TabNote, Tuning } from '@/utils/types';
@@ -38,6 +38,7 @@ function Studio({ song }: { song: Song }) {
   const [sounding, setSounding] = useState<{ active: TabNote[]; next: TabNote | null }>({ active: [], next: null });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sheet, setSheet] = useState<'tuning' | 'export' | 'note' | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(null);
   const [showBoard, setShowBoard] = useState(true);
   const [exporting, setExporting] = useState<string | null>(null);
   const [tabError, setTabError] = useState<string | null>(null);
@@ -177,7 +178,7 @@ function Studio({ song }: { song: Song }) {
           <Text style={st.meta} numberOfLines={1}>{Math.round(bpm)} BPM · {TUNING_LABELS[tuning.name] ?? tuning.name}</Text>
         </View>
         <IconButton icon="options-outline" label="Change tuning" onPress={() => { pause(); setSheet('tuning'); }} />
-        <IconButton icon="grid-outline" label={showBoard ? 'Hide fretboard' : 'Show fretboard'} active={showBoard} onPress={() => setShowBoard(!showBoard)} />
+        <IconButton icon={<FretboardGlyph />} label={showBoard ? 'Hide fretboard' : 'Show fretboard'} active={showBoard} onPress={() => setShowBoard(!showBoard)} />
         <IconButton icon="share-outline" label="Export" onPress={() => { pause(); setSheet('export'); }} />
       </View>
 
@@ -208,8 +209,8 @@ function Studio({ song }: { song: Song }) {
 
       {selected && !playing && (
         <View style={st.selection}>
-          <Text style={{ color: C.text, fontSize: 14, flex: 1 }} numberOfLines={2}>
-            <Text style={{ fontWeight: '700' }}>{noteName(selected.midi)}</Text>
+          <Text style={{ color: C.text, fontSize: 14, fontFamily: F.sans, flex: 1 }} numberOfLines={2}>
+            <Text style={{ fontFamily: F.mono }}>{noteName(selected.midi)}</Text>
             {`  ${noteName(tuning.strings[selected.string - 1])} string, fret ${selected.fret} · ${TECHNIQUE_LABELS[selected.technique]}`}
           </Text>
           <Button icon="create-outline" label="Edit" onPress={() => setSheet('note')} />
@@ -223,6 +224,7 @@ function Studio({ song }: { song: Song }) {
           active={sounding.active}
           next={sounding.next}
           selected={playing ? null : selected}
+          compact={panel !== null}
           onFretPress={onFretPress}
         />
       )}
@@ -247,6 +249,8 @@ function Studio({ song }: { song: Song }) {
         onSetLoop={setLoopEdge}
         onLoopBar={loopBar}
         onClearLoop={() => setLoopEdges({ a: null, b: null })}
+        panel={panel}
+        onPanel={setPanel}
         onSyncOffset={(ms) => patchSong(song.id, { syncOffsetMs: ms })}
       />
 
@@ -293,7 +297,7 @@ function Studio({ song }: { song: Song }) {
           disabled={!!exporting}
           onPress={() => runExport('AlphaTex', () => shareAlphaTex(song))}
         />
-        <Text style={s.body}>Exports include your edits and the current tuning.</Text>
+        <Text style={s.body}>Exports include your edits and the current tuning</Text>
       </Sheet>
     </View>
   );
@@ -311,17 +315,17 @@ export default function PlayerScreen() {
           <Text style={s.body}>This song is not in your library.</Text>
           <Button label="Go to library" onPress={() => router.replace('/')} />
         </>
-      ) : <ActivityIndicator color={C.mint} />}
+      ) : <ActivityIndicator color={C.dim} />}
     </View>
   );
 }
 
 const st = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, minHeight: 56, borderBottomWidth: 1, borderColor: C.line },
-  title: { color: C.text, fontSize: 16, fontWeight: '700' },
-  meta: { color: C.dim, fontSize: 12 },
+  title: { color: C.text, fontSize: 16, fontFamily: F.medium },
+  meta: { color: C.dim, fontSize: 12, fontFamily: F.mono },
   error: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, backgroundColor: '#241519' },
   tabError: { position: 'absolute', left: 16, right: 16, top: 16, color: C.danger, backgroundColor: C.card, padding: 12, borderRadius: 10 },
-  selection: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, minHeight: 56, backgroundColor: C.raised },
+  selection: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, minHeight: 56, backgroundColor: C.card },
   missing: { flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 },
 });

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { positions } from '@/utils/recalculateTab';
-import { C } from '@/utils/theme';
+import { C, F } from '@/utils/theme';
 import { noteName } from '@/utils/tunings';
 import type { TabNote, Technique } from '@/utils/types';
 import { Button, IconButton, Pill, s, Sheet } from './ui';
@@ -50,7 +50,7 @@ export function NoteEditorModal({ note, strings, takenStrings, onSave, onDelete,
           <Text
             accessibilityLiveRegion="polite"
             accessibilityLabel={`Fret ${draft.fret}`}
-            style={{ color: C.mint, fontSize: 28, fontWeight: '700', width: 52, textAlign: 'center' }}
+            style={{ color: C.text, fontSize: 28, fontFamily: F.mono, width: 52, textAlign: 'center' }}
           >
             {draft.fret}
           </Text>
@@ -64,6 +64,7 @@ export function NoteEditorModal({ note, strings, takenStrings, onSave, onDelete,
             <Pill
               key={i}
               label={noteName(open)}
+              string={i}
               selected={draft.string === i + 1}
               disabled={takenStrings.includes(i + 1)}
               onPress={() => place(i + 1, draft.fret)}

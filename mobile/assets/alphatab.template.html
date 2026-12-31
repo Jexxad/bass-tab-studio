@@ -42,14 +42,14 @@
       },
       player: { playerMode: alphaTab.PlayerMode.Disabled },
       notation: { elements: elements, rhythmMode: alphaTab.TabRhythmMode.ShowWithBars },
-      display: { staveProfile: 'Tab', scale: scale, resources: colors }
+      display: { staveProfile: 'Tab', scale: scale, padding: [16, 12], resources: colors }
     };
   }
 
   var HEADERS = ['ScoreTitle', 'TrackNames', 'EffectDynamics'];
   var api = new alphaTab.AlphaTabApi($('score'), settings({
-    mainGlyphColor: '#F2F5FA', secondaryGlyphColor: '#A6AEBD', staffLineColor: '#3A4252',
-    barSeparatorColor: '#566074', barNumberColor: '#8A93A6', scoreInfoColor: '#A6AEBD'
+    mainGlyphColor: '#ECEDEF', secondaryGlyphColor: '#A3A6AD', staffLineColor: '#3D4047',
+    barSeparatorColor: '#5C5F67', barNumberColor: '#8B8E96', scoreInfoColor: '#A3A6AD'
   }, 1.1, HEADERS.concat('GuitarTuning', 'EffectTempo')));
 
   var bars = [];

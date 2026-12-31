@@ -12,7 +12,7 @@ import { TuningModal } from '@/components/TuningModal';
 import { Button, IconButton, Pill, s, Sheet } from '@/components/ui';
 import { useTabStore, type Song } from '@/store/useTabStore';
 import { errorText, normalizeServerUrl, pingServer, transcribeFile, transcribeUrl } from '@/utils/api';
-import { C, formatTime } from '@/utils/theme';
+import { C, F, formatTime } from '@/utils/theme';
 import { noteName, PRESETS, sameStrings, TUNING_LABELS } from '@/utils/tunings';
 
 function ServerSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
@@ -56,7 +56,7 @@ function ServerSheet({ visible, onClose }: { visible: boolean; onClose: () => vo
         onSubmitEditing={saveAndTest}
         style={[st.input, { flex: 0 }]}
       />
-      {result && <Text accessibilityLiveRegion="polite" style={[s.body, { color: result.ok ? C.mint : C.danger }]}>{result.message}</Text>}
+      {result && <Text accessibilityLiveRegion="polite" style={[s.body, { color: result.ok ? C.text : C.danger }]}>{result.message}</Text>}
       <Button kind="primary" label={busy ? 'Testing connection' : 'Save and test'} busy={busy} onPress={saveAndTest} />
     </Sheet>
   );
@@ -88,16 +88,16 @@ function SongCard({ song }: { song: Song }) {
         </Text>
         {song.offline ? (
           <View style={st.badge}>
-            <Ionicons name="checkmark-circle" size={14} color={C.mint} />
-            <Text style={{ color: C.mint, fontSize: 12, fontWeight: '600' }}>Offline Ready</Text>
+            <Ionicons name="checkmark-circle" size={16} color={C.dim} />
+            <Text style={{ color: C.dim, fontSize: 12, fontFamily: F.sans }}>Offline ready</Text>
           </View>
         ) : downloading ? (
           <View style={st.badge}>
             <ActivityIndicator size={12} color={C.dim} />
-            <Text style={{ color: C.dim, fontSize: 12 }}>Saving audio for offline use</Text>
+            <Text style={{ color: C.dim, fontSize: 12, fontFamily: F.sans }}>Saving audio for offline use</Text>
           </View>
         ) : (
-          <Text style={{ color: C.warn, fontSize: 12, marginTop: 4 }}>Audio still on the server</Text>
+          <Text style={{ color: C.warn, fontSize: 12, fontFamily: F.sans, marginTop: 8 }}>Audio still on the server</Text>
         )}
       </Pressable>
       {!song.offline && !downloading && <IconButton icon="cloud-download-outline" label={`Download ${song.title}`} color={C.warn} onPress={download} />}
@@ -167,8 +167,8 @@ export default function Home() {
 
       {!backendUrl && (
         <Pressable accessibilityRole="button" onPress={() => setSheet('server')} style={st.notice}>
-          <Text style={{ color: C.warn, fontSize: 14, flex: 1 }}>Connect a server to import songs</Text>
-          <Ionicons name="chevron-forward" size={18} color={C.warn} />
+          <Text style={{ color: C.warn, fontSize: 14, fontFamily: F.sans, flex: 1 }}>Connect a server to import songs</Text>
+          <Ionicons name="chevron-forward" size={20} color={C.warn} />
         </Pressable>
       )}
 
@@ -177,7 +177,7 @@ export default function Home() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
           {PRESETS.map((p) => <Pill key={p.name} label={TUNING_LABELS[p.name]} selected={preset === p} onPress={() => setTuning(p)} />)}
           <Pill
-            label={preset ? 'Custom...' : [...tuning.strings].reverse().map(noteName).join(' ')}
+            label={preset ? 'Custom' : [...tuning.strings].reverse().map(noteName).join(' ')}
             selected={!preset}
             onPress={() => setSheet('tuning')}
           />
@@ -187,7 +187,7 @@ export default function Home() {
       <Button
         kind="primary"
         icon="musical-notes"
-        label={busy === 'file' ? (uploaded ? `Uploading ${Math.round(uploaded * 100)}%` : 'Preparing file') : 'Import Audio or Video'}
+        label={busy === 'file' ? (uploaded ? `Uploading ${Math.round(uploaded * 100)}%` : 'Preparing file') : 'Import audio or video'}
         busy={busy === 'file'}
         disabled={busy === 'link'}
         onPress={importFile}
@@ -231,7 +231,7 @@ export default function Home() {
         ListEmptyComponent={
           songsLoaded
             ? <Text style={s.body}>Import a song and its bass tab lands here, with separate bass and band tracks to practice with.</Text>
-            : <ActivityIndicator color={C.mint} />
+            : <ActivityIndicator color={C.dim} />
         }
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24 }}
@@ -243,25 +243,24 @@ export default function Home() {
 }
 
 const st = StyleSheet.create({
-  logo: { width: 36, height: 36, borderRadius: 9 },
-  heading: { color: C.text, fontSize: 22, fontWeight: '700', flex: 1 },
-  section: { color: C.text, fontSize: 17, fontWeight: '700' },
+  logo: { width: 36, height: 36, borderRadius: 8 },
+  heading: { color: C.text, fontSize: 20, fontFamily: F.medium, flex: 1 },
+  section: { color: C.text, fontSize: 16, fontFamily: F.medium },
   notice: {
-    flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 14, borderRadius: 10,
-    borderWidth: 1, borderColor: '#5A4826', backgroundColor: '#1F1A10',
+    flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 16, borderRadius: 10,
+    backgroundColor: '#E3B26A1A',
   },
   input: {
-    flex: 1, minHeight: 48, color: C.text, fontSize: 15, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1,
+    flex: 1, minHeight: 48, color: C.text, fontSize: 15, fontFamily: F.sans, paddingHorizontal: 16, borderRadius: 10, borderWidth: 1,
     borderColor: C.line, backgroundColor: C.bg,
   },
   linkBox: { flex: 1, flexDirection: 'row', borderRadius: 10, borderWidth: 1, borderColor: C.line, backgroundColor: C.card },
-  linkInput: { flex: 1, minWidth: 0, minHeight: 48, color: C.text, fontSize: 15, paddingLeft: 14 },
+  linkInput: { flex: 1, minWidth: 0, minHeight: 48, color: C.text, fontSize: 15, fontFamily: F.sans, paddingLeft: 16 },
   song: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.line,
-    marginBottom: 8, paddingRight: 4,
+    flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderColor: C.line, marginRight: -12,
   },
-  songMain: { flex: 1, paddingVertical: 14, paddingLeft: 16, paddingRight: 8 },
-  songTitle: { color: C.text, fontSize: 16, fontWeight: '600' },
-  meta: { color: C.dim, fontSize: 13, marginTop: 3 },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 },
+  songMain: { flex: 1, paddingVertical: 16, paddingRight: 8 },
+  songTitle: { color: C.text, fontSize: 16, lineHeight: 22, fontFamily: F.medium },
+  meta: { color: C.dim, fontSize: 12, lineHeight: 16, fontFamily: F.mono, marginTop: 4 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8 },
 });

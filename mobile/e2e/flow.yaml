@@ -18,7 +18,7 @@ appId: com.jexxad.basstabstudio
 - tapOn: { text: "Import", index: 0 }
 - extendedWaitUntil: { visible: "AI bass isolation", timeout: 20000 }
 - takeScreenshot: out/2-processing
-- extendedWaitUntil: { visible: "(?s).*Offline Ready.*", timeout: 60000 }
+- extendedWaitUntil: { visible: "(?s).*Offline ready.*", timeout: 60000 }
 - takeScreenshot: out/3-library
 - tapOn: "Open Emulator Groove"
 - extendedWaitUntil: { visible: { text: "Play", enabled: true }, timeout: 60000 }

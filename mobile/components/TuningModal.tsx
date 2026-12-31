@@ -2,10 +2,10 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { C } from '@/utils/theme';
+import { C, F } from '@/utils/theme';
 import { noteName, PRESETS, sameStrings, TUNING_LABELS } from '@/utils/tunings';
 import type { Tuning } from '@/utils/types';
-import { Button, IconButton, Pill, s, Sheet } from './ui';
+import { Button, IconButton, Pill, s, Sheet, StringLine } from './ui';
 
 const LOWEST = 12;
 const HIGHEST = 67;
@@ -64,12 +64,13 @@ export function TuningModal({ visible, tuning, note, onApply, onClose }: Props) 
       </View>
       <View>
         {strings.map((midi, i) => (
-          <View key={i} style={[s.row, { borderTopWidth: 1, borderColor: C.line, paddingVertical: 2 }]}>
-            <Text style={[s.label, { flex: 1 }]}>String {i + 1}</Text>
+          <View key={i} style={[s.row, { minHeight: 52 }]}>
+            <Text style={[s.label, { width: 52 }]}>String {i + 1}</Text>
+            <StringLine index={i} style={{ flex: 1, marginHorizontal: 8 }} />
             <IconButton icon="remove" label={`Lower string ${i + 1} a semitone`} disabled={!canShift(i, -1)} onPress={() => shift(i, -1)} />
             <Text
               accessibilityLiveRegion="polite"
-              style={{ color: C.text, fontSize: 18, fontWeight: '700', width: 52, textAlign: 'center' }}
+              style={{ color: C.text, fontSize: 18, fontFamily: F.mono, width: 52, textAlign: 'center' }}
             >
               {noteName(midi)}
             </Text>

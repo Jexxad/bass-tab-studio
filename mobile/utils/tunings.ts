@@ -7,9 +7,9 @@ export const PRESETS: Tuning[] = [
 ];
 
 export const TUNING_LABELS: Record<string, string> = {
-  EADG: '4-String EADG',
+  EADG: '4-string EADG',
   DROP_D: 'Drop D',
-  BEADG: '5-String BEADG',
+  BEADG: '5-string BEADG',
   Custom: 'Custom',
 };
 

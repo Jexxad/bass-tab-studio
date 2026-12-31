@@ -4,11 +4,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { C, formatTime } from '@/utils/theme';
+import { C, F, formatTime } from '@/utils/theme';
 import type { Mix } from '@/utils/useStemPlayer';
 import { IconButton, Pill, s } from './ui';
 
-type Panel = 'speed' | 'loop' | 'mix' | 'sync';
+export type Panel = 'speed' | 'loop' | 'mix' | 'sync';
 
 export const MIXES: { label: string; mix: Mix }[] = [
   { label: 'Full mix', mix: { fullMix: 1, bassStem: 0, noBassMix: 0 } },
@@ -35,23 +35,25 @@ interface Props {
   onLoopBar: () => void;
   onClearLoop: () => void;
   onSyncOffset: (ms: number) => void;
+  panel: Panel | null;
+  onPanel: (panel: Panel | null) => void;
 }
 
-const track = { minimumTrackTintColor: C.mint, maximumTrackTintColor: '#5B6579', thumbTintColor: C.text };
+const track = { minimumTrackTintColor: C.dim, maximumTrackTintColor: C.track, thumbTintColor: C.text };
 
 function Fader({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
   return (
-    <View style={s.row}>
-      <Text style={[s.label, { width: 44 }]}>{label}</Text>
+    <View style={[s.row, { flex: 1, gap: 4 }]}>
+      <Text style={s.label}>{label}</Text>
       <Slider style={st.slider} value={value} minimumValue={0} maximumValue={1} step={0.02} onValueChange={onChange} accessibilityLabel={`${label} volume`} {...track} />
-      <Text style={st.value}>{Math.round(value * 100)}%</Text>
+      <Text style={st.value}>{Math.round(value * 100)}</Text>
     </View>
   );
 }
 
 export function TransportDock(p: Props) {
   const insets = useSafeAreaInsets();
-  const [panel, setPanel] = useState<Panel | null>(null);
+  const { panel, onPanel } = p;
   const [scrub, setScrub] = useState<number | null>(null);
   const setRate = (r: number) => p.onRate(Math.min(1.5, Math.max(0.25, Math.round(r * 20) / 20)));
 
@@ -97,8 +99,10 @@ export function TransportDock(p: Props) {
           <View style={st.presets}>
             {MIXES.map((m) => <Pill key={m.label} label={m.label} selected={preset === m} onPress={() => p.onMix(m.mix)} />)}
           </View>
-          <Fader label="Bass" value={bass} onChange={(v) => p.onMix({ fullMix: 0, bassStem: v, noBassMix: band })} />
-          <Fader label="Band" value={band} onChange={(v) => p.onMix({ fullMix: 0, bassStem: bass, noBassMix: v })} />
+          <View style={[s.row, { gap: 16 }]}>
+            <Fader label="Bass" value={bass} onChange={(v) => p.onMix({ fullMix: 0, bassStem: v, noBassMix: band })} />
+            <Fader label="Band" value={band} onChange={(v) => p.onMix({ fullMix: 0, bassStem: bass, noBassMix: v })} />
+          </View>
         </View>
       )}
       {panel === 'sync' && (
@@ -109,7 +113,7 @@ export function TransportDock(p: Props) {
             <IconButton icon="add" label="Tab 10 milliseconds earlier" disabled={p.syncOffsetMs >= 1000} onPress={() => p.onSyncOffset(p.syncOffsetMs + 10)} />
             <Pill label="Reset" selected={false} disabled={p.syncOffsetMs === 0} onPress={() => p.onSyncOffset(0)} />
           </View>
-          <Text style={s.body}>Tab lags behind what you hear? Move right. Tab rushes? Move left.</Text>
+          <Text style={s.body}>Move right if the tab is late, left if it is early</Text>
         </View>
       )}
 
@@ -139,7 +143,7 @@ export function TransportDock(p: Props) {
           onPress={p.onTogglePlay}
           style={({ pressed }) => [st.play, (pressed || !p.ready) && { opacity: 0.5 }]}
         >
-          <Ionicons name={p.playing ? 'pause' : 'play'} size={26} color={C.onMint} style={!p.playing && { marginLeft: 3 }} />
+          <Ionicons name={p.playing ? 'pause' : 'play'} size={24} color={C.onMint} style={!p.playing && { marginLeft: 4 }} />
         </Pressable>
         <IconButton icon="play-skip-forward" label="Next bar" onPress={() => p.onStepBar(1)} />
       </View>
@@ -151,7 +155,7 @@ export function TransportDock(p: Props) {
             accessibilityRole="button"
             accessibilityLabel={`${label}, ${value}`}
             accessibilityState={{ expanded: panel === key }}
-            onPress={() => setPanel(panel === key ? null : key)}
+            onPress={() => onPanel(panel === key ? null : key)}
             style={[st.tab, panel === key && { backgroundColor: C.raised }]}
           >
             <Text style={st.tabLabel}>{label}</Text>
@@ -164,16 +168,16 @@ export function TransportDock(p: Props) {
 }
 
 const st = StyleSheet.create({
-  dock: { backgroundColor: C.card, borderTopWidth: 1, borderColor: C.line },
+  dock: { backgroundColor: C.card, },
   panel: { paddingHorizontal: 12, paddingVertical: 8, gap: 8, borderBottomWidth: 1, borderColor: C.line },
   presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
   slider: { flex: 1, height: 48 },
-  value: { color: C.text, fontSize: 13, width: 44, textAlign: 'right', fontVariant: ['tabular-nums'] },
-  time: { color: C.dim, fontSize: 13, width: 40, fontVariant: ['tabular-nums'] },
+  value: { color: C.text, fontSize: 13, fontFamily: F.mono, width: 28, textAlign: 'right' },
+  time: { color: C.dim, fontSize: 13, fontFamily: F.mono, width: 40 },
   transport: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 20 },
   play: { width: 56, height: 56, borderRadius: 28, backgroundColor: C.mint, alignItems: 'center', justifyContent: 'center' },
   tabs: { flexDirection: 'row', paddingHorizontal: 8, paddingTop: 4, gap: 4 },
   tab: { flex: 1, minHeight: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
-  tabLabel: { color: C.dim, fontSize: 12 },
-  tabValue: { color: C.text, fontSize: 14, fontWeight: '600' },
+  tabLabel: { color: C.dim, fontSize: 12, fontFamily: F.sans },
+  tabValue: { color: C.text, fontSize: 14, fontFamily: F.medium },
 });
