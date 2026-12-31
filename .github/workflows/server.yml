@@ -1,4 +1,4 @@
-# Packs the one-click Windows server, proves it on a clean machine, then adds it to the "apk-latest" release.
+# Builds the Windows server app, proves it on a clean machine, then adds it to the "apk-latest" release.
 name: Windows server
 on:
   workflow_dispatch:
@@ -15,22 +15,37 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
-      - name: Pack
+      - name: Build
         run: |
-          git archive --format=zip --prefix=bass-tab-studio-server/ -o bass-tab-studio-server.zip HEAD start-server.bat LICENSE backend ':!backend/tests' ':!backend/modal_app.py'
-          Expand-Archive bass-tab-studio-server.zip "$env:RUNNER_TEMP\a folder"
-      - name: Install, start and transcribe from the zip
+          choco install ffmpeg innosetup --no-progress -y | Select-Object -Last 3
+          ./desktop/build.ps1
+      # Build machines ship with it off; people's PCs do not.
+      - name: Turn Microsoft Defender on
         run: |
-          $dir = "$env:RUNNER_TEMP\a folder\bass-tab-studio-server"
-          $log = "$env:RUNNER_TEMP\server.log"
-          Start-Process cmd -ArgumentList "/c `"`"$dir\start-server.bat`" < NUL > `"$log`" 2>&1`""
+          Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -MAPSReporting Advanced -SubmitSamplesConsent NeverSend
+          Get-MpPreference | Select-Object -ExpandProperty ExclusionPath -ErrorAction SilentlyContinue | ForEach-Object { Remove-MpPreference -ExclusionPath $_ }
+          Get-MpComputerStatus | Format-List RealTimeProtectionEnabled, BehaviorMonitorEnabled, AntivirusSignatureLastUpdated
+      - name: Install, start and transcribe with the app
+        run: |
+          Start-Process desktop\out\BassTabStudioServer-Setup.exe -ArgumentList '/VERYSILENT', '/CURRENTUSER' -Wait
+          $dir = "$env:LOCALAPPDATA\Programs\Bass Tab Studio Server"
+          $app = Start-Process "$dir\BassTabStudioServer.exe" -PassThru
+          function Read-Log {
+            Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+            $root = [Windows.Automation.AutomationElement]::FromHandle((Get-Process -Id $app.Id).MainWindowHandle)
+            $root.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object {
+              $_.Current.Name
+              $value = $null
+              if ($_.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref]$value)) { $value.Current.Value }
+            }
+          }
           $up = $false
           foreach ($i in 1..180) {
             Start-Sleep 10
             try { $health = Invoke-RestMethod http://localhost:8000/health -TimeoutSec 5; $up = $true; break } catch {}
-            if ((Test-Path $log) -and (Select-String -Quiet 'Press any key' $log)) { break }
+            if (Read-Log | Select-String -Quiet '^Not running$') { break }
           }
-          Get-Content $log -Tail 60
+          Read-Log
           if (-not $up) { throw 'The server did not start' }
           "health: $($health | ConvertTo-Json -Compress)"
 
@@ -40,7 +55,22 @@ jobs:
           $id = (Invoke-RestMethod http://localhost:8000/api/transcribe -Method Post -Form $form).job_id
           do { Start-Sleep 5; $job = Invoke-RestMethod "http://localhost:8000/api/status/$id" } until ($job.status -in 'completed', 'failed')
           "job: $($job.status) $($job.stepLabel), $($job.result.notes.Count) notes at $($job.result.bpm) BPM"
-          Get-Content $log -Tail 30
+          Read-Log | Select-Object -Last 3
           if ($job.status -ne 'completed' -or -not $job.result.notes.Count) { throw 'The transcription failed' }
+
+          $app.CloseMainWindow() | Out-Null
+          Start-Sleep 8
+          if (Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue) { throw 'Closing the app left the server running' }
+
+          Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT' -Wait
+          Start-Sleep 5
+          if ((Test-Path $dir) -or (Test-Path "$env:LOCALAPPDATA\BassTabStudio")) { throw 'Uninstalling left files behind' }
+      - name: Check that Defender found nothing
+        if: always()
+        run: |
+          $found = Get-MpThreatDetection
+          $found | Format-List InitialDetectionTime, ThreatID, Resources
+          Get-MpThreat | Format-List ThreatName
+          if ($found) { throw 'Microsoft Defender flagged something' }
       - name: Publish
-        run: gh release upload apk-latest bass-tab-studio-server.zip --clobber
+        run: gh release upload apk-latest desktop/out/BassTabStudioServer-Setup.exe --clobber

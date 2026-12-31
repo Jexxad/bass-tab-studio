@@ -78,7 +78,7 @@ export async function pingServer(base: string, timeoutMs = 60_000): Promise<{ gp
   return { gpu: health.gpu };
 }
 
-/** Looks for the server on the phone's Wi-Fi, on the port start-server.bat uses. */
+/** Looks for the server on the phone's Wi-Fi, on the port the Windows app uses. */
 export async function findServer(): Promise<{ url: string; gpu: boolean }> {
   const hosts = nearbyHosts(await Network.getIpAddressAsync());
   if (!hosts.length) throw new ApiError(0, 'This phone is not on a home Wi-Fi network. Connect to the same Wi-Fi as your PC, turn off any VPN and try again.');
@@ -86,7 +86,7 @@ export async function findServer(): Promise<{ url: string; gpu: boolean }> {
     const url = `http://${host}:8000`;
     return { url, ...(await pingServer(url, 2500)) };
   });
-  if (!found) throw new ApiError(0, 'No server found. Check that start-server.bat is running on your PC, that Windows allowed it through the firewall, and that both are on the same Wi-Fi.');
+  if (!found) throw new ApiError(0, 'No server found. Check that Bass Tab Studio Server says Ready on your PC, that Windows allowed it through the firewall, and that both are on the same Wi-Fi.');
   return found;
 }
 

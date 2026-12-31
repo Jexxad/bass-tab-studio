@@ -60,7 +60,7 @@ function ServerSheet({ visible, onClose }: { visible: boolean; onClose: () => vo
   return (
     <Sheet visible={visible} title="Server" onClose={onClose}>
       <Text style={s.body}>
-        Run start-server.bat on your PC, then find it from here. Only imports and Guitar Pro export need the server.
+        Open Bass Tab Studio Server on your PC, then find it from here. Only imports and Guitar Pro export need the server.
       </Text>
       <Button
         kind="primary"

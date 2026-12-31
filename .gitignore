@@ -12,3 +12,4 @@ __pycache__/
 .env
 *.apk
 /mobile/e2e/out/
+/desktop/out/

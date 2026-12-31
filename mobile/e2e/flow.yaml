@@ -26,7 +26,7 @@ appId: com.jexxad.basstabstudio
 - extendedWaitUntil: { visible: "Pause", timeout: 60000 }
 - waitForAnimationToEnd: { timeout: 6000 }
 - takeScreenshot: out/5-playing
-- tapOn: "Pause"
+- tapOn: { text: "Pause", waitToSettleTimeoutMs: 500, retryTapIfNoChange: false }
 - tapOn: "Change tuning"
 - tapOn: ".*BEADG.*"
 - tapOn: "Use this tuning"
@@ -42,7 +42,7 @@ appId: com.jexxad.basstabstudio
 - extendedWaitUntil: { visible: "Pause", timeout: 60000 }
 - waitForAnimationToEnd: { timeout: 6000 }
 - takeScreenshot: out/7-offline-playing
-- tapOn: "Pause"
+- tapOn: { text: "Pause", waitToSettleTimeoutMs: 500, retryTapIfNoChange: false }
 - tapOn: "Export"
 - tapOn: "PDF sheet"
 - extendedWaitUntil: { notVisible: "PDF sheet", timeout: 40000 }

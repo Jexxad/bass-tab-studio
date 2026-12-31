@@ -59,12 +59,18 @@ The solver looks at the whole line at once and picks the positions that need the
 | Folder | Contents |
 | --- | --- |
 | `backend/` | FastAPI server, audio pipeline, solver, exporters and Modal deployment |
+| `desktop/` | Windows app that installs and runs the server |
 | `mobile/` | Expo SDK 54 app (the last SDK that supports `expo-av`) |
 | `fixtures/` | Shared cases that keep the Python and TypeScript solvers identical |
 
 ## 1. Run the server
 
-On any 64-bit Windows 10 or 11 PC, download `bass-tab-studio-server.zip` from [Releases](https://github.com/Jexxad/bass-tab-studio/releases), unzip it and double-click **`start-server.bat`**. The first run installs everything it needs (several GB, including `uv` and `ffmpeg` through winget); later runs just start the server. An NVIDIA graphics card makes imports much faster but is not required. If Windows asks about the firewall, choose **Allow**.
+On any 64-bit Windows 10 or 11 PC, download **`BassTabStudioServer-Setup.exe`** from [Releases](https://github.com/Jexxad/bass-tab-studio/releases), install it and open **Bass Tab Studio Server**. The first run downloads what it needs (several GB, including `uv` and `ffmpeg` through winget); after that it starts in about a minute. When it says **Ready**, it can take imports. Closing the window stops it.
+
+- The app is not code-signed, so Windows may show a warning when you open it.
+- If Windows asks about the firewall, choose **Allow**.
+- An NVIDIA graphics card makes imports much faster but is not required.
+- Uninstall it from Windows Settings. That also removes the server's downloads and its copies of your audio, but not `uv`, `ffmpeg` or songs on your phone.
 
 There is **no authentication**. Keep the server on your own network, or treat a public URL as a secret.
 
