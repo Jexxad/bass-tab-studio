@@ -1,0 +1,12 @@
+# Python 3.11 only: basic-pitch 0.4 needs tensorflow<2.15.1 (no 3.12 wheels), yt-dlp needs >=3.11.
+# For an NVIDIA GPU install torch from https://download.pytorch.org/whl/cu126 before this file.
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.18
+basic-pitch==0.4.0
+numpy<2  # the tensorflow that basic-pitch needs is built against numpy 1
+setuptools<81  # resampy, pulled in by basic-pitch, still imports pkg_resources
+demucs==4.1.0
+librosa>=0.10.2,<0.12
+PyGuitarPro==0.11
+yt-dlp[default,deno]

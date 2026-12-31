@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+  html, body { margin: 0; background: #0B0D12; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+  #sheet { position: relative; padding-bottom: 40vh; }
+  #under, #over { position: absolute; top: 0; left: 0; pointer-events: none; }
+  #score { position: relative; }
+  .loop, #selection, #cursor { position: absolute; top: 0; left: 0; }
+  .loop { background: rgba(124, 92, 255, .2); border-radius: 4px; }
+  #selection { border: 2px solid #7C5CFF; background: rgba(124, 92, 255, .22); border-radius: 6px; box-sizing: border-box; }
+  #cursor { width: 3px; border-radius: 2px; background: #00E5A8; will-change: transform; }
+  #print { position: absolute; left: -10000px; top: 0; width: 700px; }
+</style>
+</head>
+<body>
+<div id="sheet">
+  <div id="under"><div id="loops"></div><div id="selection" hidden></div></div>
+  <div id="score"></div>
+  <div id="over"><div id="cursor" hidden></div></div>
+</div>
+<script>/*ALPHATAB*/</script>
+<script>
+(function () {
+  'use strict';
+  var FONT = '%BRAVURA%';
+  var SLOTS = 16;
+  var TICKS_PER_SLOT = 240;
+  var TAP_REACH = 18;
+  var $ = function (id) { return document.getElementById(id); };
+  var post = function (message) { window.ReactNativeWebView.postMessage(JSON.stringify(message)); };
+
+  function settings(colors, scale, hidden) {
+    var elements = new Map();
+    hidden.forEach(function (name) { elements.set(alphaTab.NotationElement[name], false); });
+    return {
+      core: {
+        engine: 'svg', useWorkers: false, enableLazyLoading: false, includeNoteBounds: true,
+        smuflFontSources: new Map([[alphaTab.FontFileFormat.Woff2, FONT]])
+      },
+      player: { playerMode: alphaTab.PlayerMode.Disabled },
+      notation: { elements: elements, rhythmMode: alphaTab.TabRhythmMode.ShowWithBars },
+      display: { staveProfile: 'Tab', scale: scale, resources: colors }
+    };
+  }
+
+  var HEADERS = ['ScoreTitle', 'TrackNames', 'EffectDynamics'];
+  var api = new alphaTab.AlphaTabApi($('score'), settings({
+    mainGlyphColor: '#F2F5FA', secondaryGlyphColor: '#A6AEBD', staffLineColor: '#3A4252',
+    barSeparatorColor: '#566074', barNumberColor: '#8A93A6', scoreInfoColor: '#A6AEBD'
+  }, 1.1, HEADERS.concat('GuitarTuning', 'EffectTempo')));
+
+  var bars = [];
+  var position = null, following = false, followedSystem = -1;
+  var selected = null, loop = null;
+
+  function beatSlot(beat) {
+    return beat.voice.bar.index * SLOTS + beat.displayStart / TICKS_PER_SLOT;
+  }
+
+  /** The beat a tied continuation belongs to: that is where the note starts. */
+  function origin(note) {
+    while (note.isTieDestination && note.tieOrigin) note = note.tieOrigin;
+    return note;
+  }
+
+  function measureBars() {
+    bars = [];
+    api.boundsLookup.staffSystems.forEach(function (system, systemIndex) {
+      system.bars.forEach(function (master) {
+        var area = master.visualBounds;
+        var beats = master.bars[0].beats.map(function (b) {
+          return { slot: beatSlot(b.beat), x: b.onNotesX, box: b.realBounds };
+        });
+        bars[master.index] = {
+          system: systemIndex, x: area.x, y: area.y, w: area.w, h: area.h,
+          stops: beats.concat({ slot: (master.index + 1) * SLOTS, x: area.x + area.w }), beats: beats
+        };
+      });
+    });
+  }
+
+  function barAt(slot) {
+    return bars[Math.min(bars.length - 1, Math.floor(slot / SLOTS))];
+  }
+
+  function xAt(bar, slot) {
+    var stops = bar.stops;
+    for (var i = 1; i < stops.length; i++) {
+      if (slot <= stops[i].slot) {
+        var a = stops[i - 1], b = stops[i];
+        return a.x + (b.x - a.x) * Math.max(0, slot - a.slot) / (b.slot - a.slot);
+      }
+    }
+    return bar.x + bar.w;
+  }
+
+  function place(el, x, y, w, h) {
+    el.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    if (w !== null) el.style.width = w + 'px';
+    el.style.height = h + 'px';
+    el.hidden = false;
+  }
+
+  function drawCursor() {
+    var cursor = $('cursor');
+    if (position === null || !bars.length) { cursor.hidden = true; return; }
+    var bar = barAt(position);
+    place(cursor, xAt(bar, position) - 1.5, bar.y, null, bar.h);
+    if (!following || bar.system === followedSystem) return;
+    followedSystem = bar.system;
+    var top = bar.y - window.scrollY;
+    if (top < 0 || top + bar.h > window.innerHeight * 0.6) {
+      window.scrollTo({ top: Math.max(0, bar.y - window.innerHeight * 0.2), behavior: 'smooth' });
+    }
+  }
+
+  function drawSelection() {
+    var el = $('selection');
+    el.hidden = true;
+    if (selected === null || !bars.length || selected >= bars.length * SLOTS) return;
+    var bar = barAt(selected);
+    var beat = bar.beats.filter(function (b) { return b.slot <= selected; }).pop();
+    if (beat) place(el, beat.x - 14, bar.y, 28, bar.h);
+  }
+
+  function drawLoop() {
+    var holder = $('loops');
+    holder.textContent = '';
+    if (!loop || !bars.length) return;
+    bars.forEach(function (bar, i) {
+      var from = Math.max(loop[0], i * SLOTS), to = Math.min(loop[1], (i + 1) * SLOTS);
+      if (from >= to) return;
+      // A loop edge on a barline should cover the whole bar, not start at its first note.
+      var left = from === i * SLOTS ? bar.x : xAt(bar, from);
+      var el = document.createElement('div');
+      el.className = 'loop';
+      holder.appendChild(el);
+      place(el, left, bar.y, xAt(bar, to) - left, bar.h);
+    });
+  }
+
+  api.error.on(function (e) { post({ type: 'error', message: String(e && e.message || e) }); });
+  api.postRenderFinished.on(function () {
+    if (!api.score || !api.boundsLookup) return;
+    measureBars();
+    followedSystem = -1;
+    drawCursor(); drawSelection(); drawLoop();
+    post({ type: 'rendered' });
+  });
+
+  $('score').addEventListener('click', function (event) {
+    if (!api.boundsLookup) return;
+    var frame = $('score').getBoundingClientRect();
+    var x = event.clientX - frame.left, y = event.clientY - frame.top;
+    var beat = api.boundsLookup.getBeatAtPos(x, y);
+    if (!beat) return;
+    var best = null, reach = TAP_REACH;
+    (api.boundsLookup.findBeat(beat).notes || []).forEach(function (n) {
+      var head = n.noteHeadBounds;
+      var distance = Math.abs(head.y + head.h / 2 - y);
+      if (distance < reach) { reach = distance; best = n.note; }
+    });
+    var note = best && origin(best);
+    post({
+      type: 'press',
+      slot: beatSlot(note ? note.beat : beat),
+      // alphaTab counts strings from the lowest, the app from the highest.
+      string: note ? note.beat.voice.bar.staff.tuning.length + 1 - note.string : null
+    });
+  });
+
+  function escapeHtml(text) {
+    var el = document.createElement('div');
+    el.textContent = text;
+    return el.innerHTML;
+  }
+
+  function exportPdf(id, title, tex) {
+    var host = document.createElement('div');
+    host.id = 'print';
+    document.body.appendChild(host);
+    var ink = '#000000';
+    var printer = new alphaTab.AlphaTabApi(host, settings({
+      mainGlyphColor: ink, secondaryGlyphColor: ink, staffLineColor: '#777777',
+      barSeparatorColor: ink, barNumberColor: '#555555', scoreInfoColor: ink
+    }, 0.9, HEADERS));
+    var finish = function (message) {
+      message.type = 'pdf';
+      message.id = id;
+      post(message);
+      // Destroying inside alphaTab's own event would pull the renderer out from under it.
+      setTimeout(function () { printer.destroy(); host.remove(); }, 0);
+    };
+    printer.error.on(function (e) { finish({ error: String(e && e.message || e) }); });
+    printer.postRenderFinished.on(function () {
+      if (!printer.score) return;
+      var systems = Array.prototype.map.call(host.querySelectorAll('svg'), function (svg) {
+        svg.setAttribute('viewBox', '0 0 ' + parseFloat(svg.getAttribute('width')) + ' ' + parseFloat(svg.getAttribute('height')));
+        svg.removeAttribute('style');
+        return '<div class="system">' + svg.outerHTML + '</div>';
+      }).join('');
+      finish({
+        html: '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + escapeHtml(title) + '</title><style>' +
+          alphaTabStyles() +
+          '@page{size:A4;margin:14mm 12mm}body{margin:0;background:#fff;color:#000}' +
+          'h1{font:600 20px sans-serif;margin:0 0 12px;text-align:center}' +
+          '.system{break-inside:avoid;page-break-inside:avoid}.system svg{display:block;width:100%;height:auto}' +
+          '</style></head><body><h1>' + escapeHtml(title) + '</h1><div class="' + host.querySelector('.at-surface').className + '">' + systems + '</div></body></html>'
+      });
+    });
+    printer.tex(tex);
+  }
+
+  /** The generated rules that bind the music font to the class names inside the exported SVG. */
+  function alphaTabStyles() {
+    return Array.prototype.slice.call(document.querySelectorAll('style'), 1)
+      .map(function (s) { return s.textContent; }).join('\n');
+  }
+
+  var source = '';
+  window.tab = {
+    load: function (tex) { source = tex; api.tex(tex); },
+    pos: function (slot, follow) {
+      if (follow && !following) followedSystem = -1;
+      position = slot; following = follow;
+      drawCursor();
+    },
+    select: function (slot) { selected = slot; drawSelection(); },
+    loop: function (range) { loop = range; drawLoop(); },
+    pdf: function (id, title) {
+      try { exportPdf(id, title, source); } catch (e) { post({ type: 'pdf', id: id, error: String(e.message || e) }); }
+    }
+  };
+  post({ type: 'loaded' });
+})();
+</script>
+</body>
+</html>

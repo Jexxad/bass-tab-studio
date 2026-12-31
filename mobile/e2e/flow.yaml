@@ -1,0 +1,52 @@
+# Import a song, play it, edit and retune it, export it, then do it again with no network.
+appId: com.jexxad.basstabstudio
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil: { visible: "Server settings", timeout: 60000 }
+- tapOn: "Server settings"
+- tapOn: "Server address"
+- inputText: "http://10.0.2.2:8000"
+- tapOn: "Save and test"
+- extendedWaitUntil: { visible: "Connected.*", timeout: 30000 }
+- takeScreenshot: out/1-server
+- hideKeyboard
+- tapOn: { text: "Close", index: 1 }
+- tapOn: "Paste YouTube or video link"
+- inputText: "https://example.com/video"
+- hideKeyboard
+- tapOn: { text: "Import", index: 0 }
+- extendedWaitUntil: { visible: "AI bass isolation", timeout: 20000 }
+- takeScreenshot: out/2-processing
+- extendedWaitUntil: { visible: "(?s).*Offline Ready.*", timeout: 60000 }
+- takeScreenshot: out/3-library
+- tapOn: "Open Emulator Groove"
+- extendedWaitUntil: { visible: { text: "Play", enabled: true }, timeout: 60000 }
+- waitForAnimationToEnd: { timeout: 8000 }
+- takeScreenshot: out/4-player
+- tapOn: "Play"
+- extendedWaitUntil: { visible: "Pause", timeout: 10000 }
+- waitForAnimationToEnd: { timeout: 6000 }
+- takeScreenshot: out/5-playing
+- tapOn: "Pause"
+- tapOn: "Change tuning"
+- tapOn: ".*BEADG.*"
+- tapOn: "Use this tuning"
+- waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: out/6-beadg
+- setAirplaneMode: enabled
+- stopApp
+- launchApp
+- extendedWaitUntil: { visible: "Open Emulator Groove", timeout: 60000 }
+- tapOn: "Open Emulator Groove"
+- extendedWaitUntil: { visible: { text: "Play", enabled: true }, timeout: 60000 }
+- tapOn: "Play"
+- extendedWaitUntil: { visible: "Pause", timeout: 10000 }
+- waitForAnimationToEnd: { timeout: 6000 }
+- takeScreenshot: out/7-offline-playing
+- tapOn: "Pause"
+- tapOn: "Export"
+- tapOn: "PDF sheet"
+- extendedWaitUntil: { notVisible: "PDF sheet", timeout: 40000 }
+- waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: out/8-pdf-share
