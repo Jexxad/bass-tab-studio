@@ -85,8 +85,8 @@ jobs:
           if (Test-Port) { throw 'Disconnect left the server running' }
           if (-not (Read-Log | Select-String -Quiet '^Disconnected$')) { throw 'The window does not say Disconnected' }
           Push-Button 'Connect'
-          foreach ($i in 1..60) { Start-Sleep 3; if (Read-Log | Select-String -Quiet '^Connected$') { break } }
-          if (-not (Test-Port)) { throw 'Connect did not start the server again' }
+          foreach ($i in 1..60) { Start-Sleep 3; $connected = Read-Log | Select-String -Quiet '^Connected$'; if ($connected) { break } }
+          if (-not $connected -or -not (Test-Port)) { throw 'Connect did not start the server again' }
           'Disconnect and Connect work'
 
           $app.CloseMainWindow() | Out-Null

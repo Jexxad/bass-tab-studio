@@ -86,7 +86,7 @@ export async function findServer(): Promise<{ url: string; gpu: boolean }> {
     const url = `http://${host}:8000`;
     return { url, ...(await pingServer(url, 2500)) };
   });
-  if (!found) throw new ApiError(0, 'No server found. Check that Bass Tab Studio Server says Ready on your PC, that Windows allowed it through the firewall, and that both are on the same Wi-Fi.');
+  if (!found) throw new ApiError(0, 'No server found. Check that Bass Tab Studio Server says Connected on your PC, that Windows allowed it through the firewall, and that both are on the same Wi-Fi.');
   return found;
 }
 

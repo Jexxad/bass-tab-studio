@@ -3,6 +3,7 @@ AppId={{6B0C0D0E-6C53-4B6B-9E0F-5A2C1D7F3B11}
 AppName=Bass Tab Studio Server
 AppVersion=1.1.0
 AppPublisher=Jexxad
+AppMutex=BassTabStudioServer.Running
 AppPublisherURL=https://github.com/Jexxad/bass-tab-studio
 DefaultDirName={autopf}\Bass Tab Studio Server
 ; Per user: no administrator rights needed.

@@ -133,8 +133,8 @@ class ServerApp : Form
 
         SetState(State.Off, "Disconnected", "Connect to let your phone import songs");
         ShowImport(null);
+        Look.DarkFrame(this); // creates the window, which MeasureImports reports back to
         MeasureImports();
-        Look.DarkFrame(this);
         Shown += delegate { connect.Select(); if (!Setting("manual")) Connect(); };
     }
 
@@ -248,6 +248,7 @@ class ServerApp : Form
                 if (Directory.Exists(Jobs)) bytes = new DirectoryInfo(Jobs).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);
             }
             catch (IOException) { } // a file went away while counting; the next import counts again
+            catch (UnauthorizedAccessException) { }
             string size = bytes == 0 ? "None" : bytes < 1e9 ? Math.Ceiling(bytes / 1e6) + " MB" : (bytes / 1e9).ToString("0.0") + " GB";
             Post(delegate { saved.Text = size; });
         }) { IsBackground = true }.Start();
@@ -255,7 +256,7 @@ class ServerApp : Form
 
     void ClearImports()
     {
-        if (!Confirm("Delete the audio and tabs saved on this PC? Songs already on your phone stay there.") || imports.Count > 0) return;
+        if (!Confirm("Delete the audio and tabs saved on this PC? Songs marked Offline ready on your phone stay there. Any other song will lose its audio.") || imports.Count > 0) return;
         try
         {
             if (Directory.Exists(Jobs))
@@ -299,7 +300,12 @@ class ServerApp : Form
             }
             else e.Cancel = !MayStop();
         }
-        if (!e.Cancel) tray.Dispose(); // or its icon stays behind until the mouse passes over it
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        tray.Dispose(); // or its icon stays behind until the mouse passes over it
+        base.OnFormClosed(e);
     }
 
     void Connect()
@@ -315,7 +321,7 @@ class ServerApp : Form
             {
                 Prepare();
                 Serve();
-                reason = "The server stopped. The log may say why.";
+                reason = "The log may say why. Connect to try again.";
             }
             catch (Exception e) { reason = e.Message; }
             Post(delegate
@@ -328,7 +334,11 @@ class ServerApp : Form
                     ShowImport(stopped);
                 }
                 if (cancelled) SetState(State.Off, "Disconnected", "Connect to let your phone import songs");
-                else SetState(State.Failed, "Could not connect", reason);
+                else
+                {
+                    SetState(State.Failed, state == State.On ? "The server stopped" : "Could not connect", reason);
+                    if (tray.Visible) Reveal();
+                }
                 connect.Enabled = true;
             });
         }) { IsBackground = true }.Start();
@@ -362,7 +372,8 @@ class ServerApp : Form
         if (File.Exists(marker) && File.ReadAllText(marker) == File.ReadAllText(requirements)) return;
         Report("Setting up", "The first time downloads several GB, so it can take a while.\nAfter that, connecting takes about a minute.");
         const string failed = "Setup did not finish. Check your internet connection and free disk space, then try again.";
-        if (!File.Exists(Python) && Run(Find("uv.exe"), "venv --python 3.11 --clear \"" + Path.Combine(Data, "venv") + "\"") != 0)
+        // Always from scratch: a setup that was cancelled halfway can look complete. Downloads are kept by uv.
+        if (Run(Find("uv.exe"), "venv --python 3.11 --clear \"" + Path.Combine(Data, "venv") + "\"") != 0)
             throw new Exception(failed);
         // "auto" picks the PyTorch build that matches this PC's graphics card, or the CPU one.
         if (Run(Find("uv.exe"), "pip install --python \"" + Python + "\" --torch-backend auto -r \"" + requirements + "\"") != 0)
@@ -502,6 +513,7 @@ class ServerApp : Form
         bool first;
         // Opening it again shows the window that is already running, which may be hidden in the tray.
         using (var open = new EventWaitHandle(false, EventResetMode.AutoReset, OpenSignal, out first))
+        using (new Mutex(false, "BassTabStudioServer.Running")) // setup.iss waits for it, so nothing is replaced or removed while in use
         {
             if (!first) { open.Set(); return; }
             new ChildProcesses().Add(Process.GetCurrentProcess());
