@@ -64,6 +64,12 @@ The solver looks at the whole line at once and picks the positions that need the
 
 ## 1. Run the server
 
+On any 64-bit Windows 10 or 11 PC, download `bass-tab-studio-server.zip` from [Releases](https://github.com/Jexxad/bass-tab-studio/releases), unzip it and double-click **`start-server.bat`**. The first run installs everything it needs (several GB, including `uv` and `ffmpeg` through winget); later runs just start the server. An NVIDIA graphics card makes imports much faster but is not required. If Windows asks about the firewall, choose **Allow**.
+
+There is **no authentication**. Keep the server on your own network, or treat a public URL as a secret.
+
+### By hand
+
 You need **Python 3.11** exactly (Basic Pitch's TensorFlow has no newer builds) and `ffmpeg` on PATH.
 
 ```powershell
@@ -77,8 +83,6 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 ```
 
 Run one worker only: job state lives in the process. `JOBS_DIR` (default `./jobs`) sets where stems are stored; finished jobs are never deleted automatically.
-
-There is **no authentication**. Keep the server on your own network, or treat a public URL as a secret.
 
 ### On Modal
 
@@ -102,7 +106,7 @@ npm install
 npx expo run:android
 ```
 
-Open the server icon on the home screen, enter `http://<your PC's IP>:8000`, and press **Save and test**.
+With the phone on the same Wi-Fi as your PC, tap the server icon on the home screen and then **Find my PC**. You can also type an address, such as a Modal URL, and press **Save and test**.
 
 ## API
 

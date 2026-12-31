@@ -5,12 +5,10 @@ appId: com.jexxad.basstabstudio
     clearState: true
 - extendedWaitUntil: { visible: "Server settings", timeout: 60000 }
 - tapOn: "Server settings"
-- tapOn: "Server address"
-- inputText: "http://10.0.2.2:8000"
-- tapOn: "Save and test"
-- extendedWaitUntil: { visible: "Connected.*", timeout: 30000 }
+# The emulator reaches the machine it runs on at 10.0.2.2, inside its own network, so the search is real.
+- tapOn: "Find my PC"
+- extendedWaitUntil: { visible: "Connected.*", timeout: 60000 }
 - takeScreenshot: out/1-server
-- hideKeyboard
 - tapOn: { text: "Close", index: 1 }
 - tapOn: "Paste YouTube or video link"
 - inputText: "https://example.com/video"

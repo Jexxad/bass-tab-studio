@@ -11,7 +11,7 @@ import { ProcessingCard } from '@/components/ProcessingCard';
 import { TuningModal } from '@/components/TuningModal';
 import { Button, IconButton, Pill, s, Sheet } from '@/components/ui';
 import { useTabStore, type Song } from '@/store/useTabStore';
-import { errorText, normalizeServerUrl, pingServer, transcribeFile, transcribeUrl } from '@/utils/api';
+import { errorText, findServer, normalizeServerUrl, pingServer, transcribeFile, transcribeUrl } from '@/utils/api';
 import { C, F, formatTime } from '@/utils/theme';
 import { noteName, PRESETS, sameStrings, TUNING_LABELS } from '@/utils/tunings';
 
@@ -19,31 +19,58 @@ function ServerSheet({ visible, onClose }: { visible: boolean; onClose: () => vo
   const saved = useTabStore((st) => st.backendUrl);
   const setBackendUrl = useTabStore((st) => st.setBackendUrl);
   const [text, setText] = useState(saved);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'find' | 'test' | null>(null);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+
+  const connected = (gpu: boolean) =>
+    setResult({ ok: true, message: gpu ? 'Connected. GPU ready.' : 'Connected. No GPU found, so imports will be slow.' });
+
+  const find = async () => {
+    setBusy('find');
+    setResult(null);
+    try {
+      const { url, gpu } = await findServer();
+      setText(url);
+      setBackendUrl(url);
+      connected(gpu);
+    } catch (e) {
+      setResult({ ok: false, message: errorText(e) });
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const saveAndTest = async () => {
     const url = normalizeServerUrl(text);
     if (!url) return setResult({ ok: false, message: 'That is not a valid address. Example: http://192.168.1.20:8000' });
     setText(url);
     setBackendUrl(url);
-    setBusy(true);
+    setBusy('test');
     setResult(null);
     try {
       const { gpu } = await pingServer(url);
-      setResult({ ok: true, message: gpu ? 'Connected. GPU ready.' : 'Connected. No GPU found, so imports will be slow.' });
+      connected(gpu);
     } catch (e) {
       setResult({ ok: false, message: `Address saved, but the test failed. ${errorText(e)}` });
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
   return (
     <Sheet visible={visible} title="Server" onClose={onClose}>
       <Text style={s.body}>
-        Your PC on the same Wi-Fi (http://192.168.x.x:8000) or your Modal URL. Only imports and Guitar Pro export need it.
+        Run start-server.bat on your PC, then find it from here. Only imports and Guitar Pro export need the server.
       </Text>
+      <Button
+        kind="primary"
+        icon="search"
+        label={busy === 'find' ? 'Searching your Wi-Fi' : 'Find my PC'}
+        busy={busy === 'find'}
+        disabled={busy === 'test'}
+        onPress={find}
+      />
+      <Text style={s.label}>Or type its address</Text>
       <TextInput
         accessibilityLabel="Server address"
         value={text}
@@ -57,7 +84,7 @@ function ServerSheet({ visible, onClose }: { visible: boolean; onClose: () => vo
         style={[st.input, { flex: 0 }]}
       />
       {result && <Text accessibilityLiveRegion="polite" style={[s.body, { color: result.ok ? C.text : C.danger }]}>{result.message}</Text>}
-      <Button kind="primary" label={busy ? 'Testing connection' : 'Save and test'} busy={busy} onPress={saveAndTest} />
+      <Button label={busy === 'test' ? 'Testing connection' : 'Save and test'} busy={busy === 'test'} disabled={busy === 'find'} onPress={saveAndTest} />
     </Sheet>
   );
 }

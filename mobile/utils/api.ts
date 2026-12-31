@@ -1,5 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
+import * as Network from 'expo-network';
 
+import { findFirst, nearbyHosts } from './findServer';
 import type { JobStatus, Transcription, Tuning } from './types';
 
 export class ApiError extends Error {
@@ -70,10 +72,22 @@ function jobId(body: string): string {
 }
 
 // A Modal container can take most of a minute to cold start, hence the long timeouts.
-export async function pingServer(base: string): Promise<{ gpu: boolean }> {
-  const health = parse<{ status?: string; gpu?: boolean }>(await (await send(`${base}/health`, {}, 60_000)).text());
-  if (health.status !== 'ok') throw new ApiError(0, 'That address is not a Bass Tab Studio server.');
-  return { gpu: !!health.gpu };
+export async function pingServer(base: string, timeoutMs = 60_000): Promise<{ gpu: boolean }> {
+  const health = parse<{ status?: string; gpu?: boolean }>(await (await send(`${base}/health`, {}, timeoutMs)).text());
+  if (health.status !== 'ok' || typeof health.gpu !== 'boolean') throw new ApiError(0, 'That address is not a Bass Tab Studio server.');
+  return { gpu: health.gpu };
+}
+
+/** Looks for the server on the phone's Wi-Fi, on the port start-server.bat uses. */
+export async function findServer(): Promise<{ url: string; gpu: boolean }> {
+  const hosts = nearbyHosts(await Network.getIpAddressAsync());
+  if (!hosts.length) throw new ApiError(0, 'This phone is not on a home Wi-Fi network. Connect to the same Wi-Fi as your PC, turn off any VPN and try again.');
+  const found = await findFirst(hosts, async (host) => {
+    const url = `http://${host}:8000`;
+    return { url, ...(await pingServer(url, 2500)) };
+  });
+  if (!found) throw new ApiError(0, 'No server found. Check that start-server.bat is running on your PC, that Windows allowed it through the firewall, and that both are on the same Wi-Fi.');
+  return found;
 }
 
 export async function transcribeUrl(base: string, url: string, tuning: Tuning): Promise<string> {

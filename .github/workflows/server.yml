@@ -1,0 +1,46 @@
+# Packs the one-click Windows server, proves it on a clean machine, then adds it to the "apk-latest" release.
+name: Windows server
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  server:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults: { run: { shell: pwsh } }
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Pack
+        run: |
+          git archive --format=zip --prefix=bass-tab-studio-server/ -o bass-tab-studio-server.zip HEAD start-server.bat LICENSE backend ':!backend/tests' ':!backend/modal_app.py'
+          Expand-Archive bass-tab-studio-server.zip "$env:RUNNER_TEMP\a folder"
+      - name: Install, start and transcribe from the zip
+        run: |
+          $dir = "$env:RUNNER_TEMP\a folder\bass-tab-studio-server"
+          $log = "$env:RUNNER_TEMP\server.log"
+          Start-Process cmd -ArgumentList "/c `"`"$dir\start-server.bat`" < NUL > `"$log`" 2>&1`""
+          $up = $false
+          foreach ($i in 1..180) {
+            Start-Sleep 10
+            try { $health = Invoke-RestMethod http://localhost:8000/health -TimeoutSec 5; $up = $true; break } catch {}
+            if ((Test-Path $log) -and (Select-String -Quiet 'Press any key' $log)) { break }
+          }
+          Get-Content $log -Tail 60
+          if (-not $up) { throw 'The server did not start' }
+          "health: $($health | ConvertTo-Json -Compress)"
+
+          $env:Path += ";$env:LOCALAPPDATA\Microsoft\WinGet\Links;" + [Environment]::GetEnvironmentVariable('Path', 'User')
+          ffmpeg -v error -f lavfi -i "aevalsrc='0.6*sin(2*PI*55*t)*exp(-4*mod(t,0.5))':d=12:s=44100" clip.wav
+          $form = @{ file = Get-Item clip.wav; tuning = '{"name":"EADG","strings":[43,38,33,28]}' }
+          $id = (Invoke-RestMethod http://localhost:8000/api/transcribe -Method Post -Form $form).job_id
+          do { Start-Sleep 5; $job = Invoke-RestMethod "http://localhost:8000/api/status/$id" } until ($job.status -in 'completed', 'failed')
+          "job: $($job.status) $($job.stepLabel), $($job.result.notes.Count) notes at $($job.result.bpm) BPM"
+          Get-Content $log -Tail 30
+          if ($job.status -ne 'completed' -or -not $job.result.notes.Count) { throw 'The transcription failed' }
+      - name: Publish
+        run: gh release upload apk-latest bass-tab-studio-server.zip --clobber
