@@ -58,7 +58,9 @@ jobs:
             }
           }
           Start-Sleep 5
-          Push-Button 'Show log'
+          Push-Button 'Settings'
+          Start-Sleep 1
+          Push-Button 'Show technical details'
           $up = $false
           foreach ($i in 1..180) {
             Start-Sleep 10

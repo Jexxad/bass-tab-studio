@@ -67,7 +67,7 @@ The solver looks at the whole line at once and picks the positions that need the
 
 On any 64-bit Windows 10 or 11 PC, download **`BassTabStudioServer-Setup.exe`** from [Releases](https://github.com/Jexxad/bass-tab-studio/releases), install it and open **Bass Tab Studio Server**. The first run downloads what it needs (several GB, including `uv` and `ffmpeg` through winget); after that it starts in about a minute. When it says **Connected**, it can take imports. **Disconnect** or closing the window stops it.
 
-The window also shows the import in progress and has options to wait for you before connecting, keep running in the tray, use only the processor, and clear saved imports.
+The window shows what to do on the phone and how far the current song is. **Settings** has the rest: connecting on open, running in the tray, the graphics card, the songs kept on the PC, the address and the server log.
 
 - The app is not code-signed, so Windows may show a warning when you open it.
 - If Windows asks about the firewall, choose **Allow**.

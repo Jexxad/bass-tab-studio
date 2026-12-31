@@ -11,8 +11,8 @@ using System.Windows.Forms;
 static class Look
 {
     public static readonly Color Back = Hex(0x0B0D12), Card = Hex(0x141821), Raised = Hex(0x252932), Hover = Hex(0x30343E);
-    public static readonly Color Ink = Hex(0xECEDEF), Dim = Hex(0xA3A6AD), Track = Hex(0x4A4D55), Line = Hex(0x1E2026);
-    public static readonly Color OnLight = Hex(0x14161A), Mint = Hex(0x00E5A8), Nickel = Hex(0x74767C), Danger = Hex(0xF08A84);
+    public static readonly Color Ink = Hex(0xECEDEF), Dim = Hex(0xA3A6AD), Track = Hex(0x4A4D55);
+    public static readonly Color OnLight = Hex(0x14161A), Mint = Hex(0x00E5A8), Danger = Hex(0xF08A84);
 
     static readonly List<PrivateFontCollection> Loaded = new List<PrivateFontCollection>(); // a font dies with its collection
     static readonly float Dpi = ReadDpi();
@@ -114,13 +114,18 @@ class FlatButton : Button
 /// A whole row that switches: its label on the left, the switch on the right.
 class Toggle : CheckBox
 {
+    string note = "";
+    public string Note { get { return note; } set { note = AccessibleDescription = value; Invalidate(); } }
+
     public Toggle() { Font = Look.Body; Cursor = Cursors.Hand; AutoSize = false; }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics;
         g.Clear(Parent.BackColor);
-        TextRenderer.DrawText(g, Text, Font, ClientRectangle, Look.Ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        const TextFormatFlags flags = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding;
+        TextRenderer.DrawText(g, Text, Font, new Rectangle(0, Look.Px(8), Width, Look.Px(20)), Look.Ink, flags);
+        TextRenderer.DrawText(g, note, Look.Small, new Rectangle(0, Look.Px(28), Width, Look.Px(20)), Look.Dim, flags);
         int w = Look.Px(36), h = Look.Px(20), gap = Look.Px(3), knob = h - 2 * gap;
         var track = new Rectangle(Width - w - 1, (Height - h) / 2, w, h);
         Color fill = Checked ? Look.Ink : Look.Raised;
@@ -130,18 +135,31 @@ class Toggle : CheckBox
     }
 }
 
-/// One half of a two-way choice. The two share a parent, so choosing one clears the other.
-class Choice : RadioButton
+/// A numbered instruction, bright once it can be followed.
+class Step : Control
 {
-    public Choice() { Appearance = Appearance.Button; Font = Look.Small; Cursor = Cursors.Hand; }
+    readonly int number;
+    bool active;
+    public bool Active { set { active = value; Invalidate(); } }
+
+    public Step(int number, string text)
+    {
+        this.number = number;
+        DoubleBuffered = ResizeRedraw = true;
+        AccessibleRole = AccessibleRole.StaticText;
+        AccessibleName = number + ". " + text;
+        Text = text;
+    }
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        e.Graphics.Clear(Parent.BackColor);
-        Color fill = Checked ? Look.Raised : Parent.BackColor;
-        Look.Round(e.Graphics, ClientRectangle, 8, fill, Focused && ShowFocusCues ? Look.Ink : fill);
-        TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, Checked ? Look.Ink : Look.Dim,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding;
+        int size = Look.Px(28);
+        var circle = new Rectangle(0, (Height - size) / 2, size, size);
+        Color ink = active ? Look.Ink : Look.Dim;
+        Look.Round(e.Graphics, circle, 14, Look.Raised, Look.Raised);
+        TextRenderer.DrawText(e.Graphics, number.ToString(), Look.Medium, circle, ink, flags | TextFormatFlags.HorizontalCenter);
+        TextRenderer.DrawText(e.Graphics, Text, Look.Body, new Rectangle(Look.Px(40), 0, Width - Look.Px(40), Height), ink, flags | TextFormatFlags.EndEllipsis);
     }
 }
 
@@ -153,7 +171,6 @@ class Card : Panel
     {
         e.Graphics.Clear(Parent.BackColor);
         Look.Round(e.Graphics, ClientRectangle, 12, BackColor, BackColor);
-        using (var pen = new Pen(Look.Raised)) e.Graphics.DrawLine(pen, Look.Px(16), Look.Px(56), Width - Look.Px(17), Look.Px(56));
     }
 }
 
@@ -171,55 +188,17 @@ class ProgressLine : Control
     }
 }
 
-/// Four bass strings at the thicknesses the phone app draws. The low one is plucked and stays lit while phones can connect.
-class Strings : Control
+/// Shows at a glance whether phones can connect; the title next to it says the same in words.
+class Dot : Control
 {
-    const int PluckMs = 900;
-    readonly Timer timer = new Timer { Interval = 16 };
-    int startedAt;
-    bool lit;
+    Color color;
+    public Color Color { set { color = value; Invalidate(); } }
 
-    public Strings()
-    {
-        DoubleBuffered = ResizeRedraw = true;
-        BackColor = Look.Card;
-        timer.Tick += delegate
-        {
-            if (Environment.TickCount - startedAt > PluckMs) timer.Stop();
-            Invalidate();
-        };
-    }
-
-    public bool Lit
-    {
-        set
-        {
-            if (value && !lit && SystemInformation.UIEffectsEnabled) { startedAt = Environment.TickCount; timer.Start(); }
-            lit = value;
-            Invalidate();
-        }
-    }
+    public Dot() { DoubleBuffered = true; }
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        Graphics g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        for (int i = 0; i < 4; i++)
-        {
-            float y = Look.Px(20 + i * 16), swing = 0;
-            if (i == 3 && timer.Enabled)
-            {
-                float t = (Environment.TickCount - startedAt) / 1000f;
-                swing = Look.Px(7) * (float)(Math.Exp(-5 * t) * Math.Sin(2 * Math.PI * 14 * t));
-            }
-            using (var pen = new Pen(i == 3 && lit ? Look.Mint : Look.Nickel, Look.Px(10 + i * 11) / 10f))
-                g.DrawCurve(pen, new[] { new PointF(-9, y), new PointF(Width / 2f, y + swing), new PointF(Width + 9, y) });
-        }
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing) timer.Dispose();
-        base.Dispose(disposing);
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using (var brush = new SolidBrush(color)) e.Graphics.FillEllipse(brush, 0, 0, Width - 1, Height - 1);
     }
 }

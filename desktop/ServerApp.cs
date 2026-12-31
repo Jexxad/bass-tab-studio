@@ -31,12 +31,12 @@ class ServerApp : Form
     static readonly string Jobs = Path.Combine(Data, "jobs");
     static readonly string Backend = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "backend");
 
-    readonly Strings strings = new Strings();
-    readonly Words status = Line(), detail = new Words(), address = Line(), song = Line(), step = Line();
-    readonly Words percent = Line(), section = Line(), processNote = Line(), saved = Line();
+    readonly Dot dot = new Dot();
+    readonly Words status = Line(), detail = new Words(), song = Line(), step = Line(), percent = Line(), saved = Line(), address = Line();
     readonly ProgressLine progress = new ProgressLine();
-    readonly FlatButton connect = new FlatButton(), copy = new FlatButton(), view = new FlatButton(), openFolder = new FlatButton(), clear = new FlatButton();
-    readonly Panel options = new Panel();
+    readonly FlatButton connect = new FlatButton(), view = new FlatButton(), copy, clear;
+    readonly Toggle graphics;
+    readonly Panel main = new Panel(), settings = new Panel();
     readonly TextBox log = new TextBox();
     readonly NotifyIcon tray = new NotifyIcon();
 
@@ -61,7 +61,7 @@ class ServerApp : Form
         Text = "Bass Tab Studio Server";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         AutoScaleMode = AutoScaleMode.None; // Look.Px does it
-        ClientSize = new Size(Look.Px(560), Look.Px(600));
+        ClientSize = new Size(Look.Px(560), Look.Px(532));
         MinimumSize = Size;
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Look.Back;
@@ -69,58 +69,55 @@ class ServerApp : Form
         Font = Look.Body;
 
         const AnchorStyles wide = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, right = AnchorStyles.Top | AnchorStyles.Right;
-        var card = new Card();
-        Place(this, strings, 0, 0, 560, 88, wide);
-        Place(this, status, 24, 108, 360, 36, wide, Look.Title);
-        Place(this, connect, 400, 104, 136, 44, right);
-        Place(this, detail, 24, 152, 512, 40, wide, Look.Body, Look.Dim);
-        Place(this, card, 24, 204, 512, 128, wide);
-        Place(this, section, 24, 348, 200, 32, AnchorStyles.Top | AnchorStyles.Left, Look.Medium);
-        Place(this, view, 416, 348, 120, 32, right);
-        Place(this, options, 24, 384, 512, 192, wide);
-        Place(this, log, 24, 392, 512, 184, wide | AnchorStyles.Bottom, Look.Log, Look.Dim);
+        Place(this, dot, 24, 34, 12, 12, AnchorStyles.Top | AnchorStyles.Left);
+        Place(this, status, 48, 20, 336, 36, wide, Look.Title);
+        Place(this, connect, 400, 16, 136, 44, right);
+        Place(this, detail, 24, 68, 512, 40, wide, Look.Body, Look.Dim);
+        foreach (Control page in new Control[] { main, settings, log }) Place(this, page, 24, 120, 512, 336, wide | AnchorStyles.Bottom);
+        Place(this, view, 24, 472, 96, 36, AnchorStyles.Bottom | AnchorStyles.Left);
 
-        Place(card, new Words { TextAlign = ContentAlignment.MiddleLeft, Text = "Address" }, 16, 12, 72, 32, AnchorStyles.Left, Look.Body, Look.Dim);
-        Place(card, address, 88, 12, 328, 32, wide);
-        Place(card, copy, 424, 12, 72, 32, right);
-        Place(card, song, 16, 64, 400, 24, wide, Look.Medium);
-        Place(card, step, 16, 86, 400, 20, wide, Look.Small, Look.Dim);
-        Place(card, percent, 424, 64, 72, 24, right, Look.Mono);
-        Place(card, progress, 16, 112, 480, 4, wide);
+        Words phone = Line(), songs = Line();
+        phone.Text = "On your phone";
+        songs.Text = "Your song";
+        Place(main, phone, 0, 8, 512, 24, wide, Look.Medium);
+        Place(main, new Step(1, "Open the Bass Tab Studio app"), 0, 40, 512, 48, wide);
+        Place(main, new Step(2, "First time only: tap Connect your PC, then Find my PC"), 0, 88, 512, 48, wide);
+        Place(main, new Step(3, "Add a song. This PC writes the bass tab and sends it back"), 0, 136, 512, 48, wide);
+        Place(main, songs, 0, 200, 512, 24, wide, Look.Medium);
+        var card = new Card();
+        Place(main, card, 0, 232, 512, 88, wide);
+        Place(card, song, 16, 12, 400, 24, wide, Look.Medium);
+        Place(card, step, 16, 36, 480, 20, wide, Look.Small, Look.Dim);
+        Place(card, percent, 424, 12, 72, 24, right, Look.Mono);
+        Place(card, progress, 16, 68, 480, 4, wide);
         percent.TextAlign = ContentAlignment.MiddleRight;
-        copy.Text = "Copy";
-        copy.AccessibleName = "Copy address";
+
+        AddSwitch(0, "Connect when I open this app", "Turn off to press Connect yourself", !Setting("manual"), on => Save("manual", !on));
+        AddSwitch(1, "Keep going when I close the window", "Find it again next to the clock", Setting("tray"), on => Save("tray", on));
+        graphics = AddSwitch(2, "Use the graphics card", "", !Setting("cpu"), on => { Save("cpu", !on); ShowGraphicsNote(); });
+        AddRow(3, "Songs kept on this PC", saved);
+        AddButton(3, "Show files", "Show files", 304, 96).Click += delegate { Directory.CreateDirectory(Jobs); Process.Start(Jobs); };
+        clear = AddButton(3, "Delete", "Delete songs kept on this PC", 408, 104);
+        clear.Click += delegate { ClearImports(); };
+        AddRow(4, "If Find my PC does not work, type this on your phone", address);
+        copy = AddButton(4, "Copy", "Copy address", 408, 104);
         copy.Click += delegate { Clipboard.SetDataObject(address.Text, true, 10, 50); copy.Text = "Copied"; };
         copy.Leave += delegate { copy.Text = "Copy"; };
-
-        AddSwitch("Connect when the app opens", 0, !Setting("manual"), on => Save("manual", !on));
-        AddSwitch("Keep running in the tray when closed", 48, Setting("tray"), on => Save("tray", on));
-        Place(options, new Words { TextAlign = ContentAlignment.MiddleLeft, Text = "Process with" }, 0, 96, 96, 48, AnchorStyles.Left | AnchorStyles.Top);
-        Place(options, processNote, 96, 96, 176, 48, wide, Look.Small, Look.Dim);
-        var automatic = new Choice { Text = "Automatic", Checked = !Setting("cpu") };
-        var processor = new Choice { Text = "Processor only", Checked = Setting("cpu") };
-        automatic.AccessibleDescription = "Uses an NVIDIA graphics card when there is one";
-        Place(options, automatic, 288, 104, 96, 32, right);
-        Place(options, processor, 392, 104, 120, 32, right);
-        processor.CheckedChanged += delegate { Save("cpu", processor.Checked); ShowProcessNote(); };
-        Place(options, new Words { TextAlign = ContentAlignment.MiddleLeft, Text = "Saved imports" }, 0, 144, 104, 48, AnchorStyles.Left | AnchorStyles.Top);
-        Place(options, saved, 104, 144, 200, 48, wide, Look.Mono, Look.Dim);
-        Place(options, openFolder, 320, 152, 112, 32, right);
-        Place(options, clear, 440, 152, 72, 32, right);
-        openFolder.Text = "Open folder";
-        openFolder.Click += delegate { Directory.CreateDirectory(Jobs); Process.Start(Jobs); };
-        clear.Text = "Clear";
-        clear.AccessibleName = "Clear saved imports";
-        clear.Click += delegate { ClearImports(); };
+        Words help = Line();
+        help.Text = "Useful when you ask someone for help";
+        AddRow(5, "Technical details", help);
+        AddButton(5, "Show", "Show technical details", 408, 104).Click += delegate { ShowPage(log); };
 
         log.Multiline = log.ReadOnly = true;
         log.ScrollBars = ScrollBars.Vertical;
         log.BorderStyle = BorderStyle.None;
         log.BackColor = Look.Back;
-        log.AccessibleName = "Server log";
+        log.Font = Look.Log;
+        log.ForeColor = Look.Dim;
+        log.AccessibleName = "Technical details";
         log.HandleCreated += delegate { Look.SetWindowTheme(log.Handle, "DarkMode_Explorer", null); };
-        view.Click += delegate { ShowLog(options.Visible); };
-        ShowLog(false);
+        view.Click += delegate { ShowPage(settings.Visible ? main : (Control)settings); };
+        ShowPage(main);
 
         connect.Click += delegate { if (state == State.Busy || state == State.On) Disconnect(); else Connect(); };
         tray.Icon = Icon;
@@ -128,10 +125,10 @@ class ServerApp : Form
         tray.DoubleClick += delegate { Reveal(); };
         tray.ContextMenuStrip = new ContextMenuStrip();
         tray.ContextMenuStrip.Items.Add("Open", null, delegate { Reveal(); });
-        tray.ContextMenuStrip.Items.Add("Disconnect and quit", null, delegate { quitting = true; Close(); quitting = false; });
+        tray.ContextMenuStrip.Items.Add("Disconnect and close", null, delegate { quitting = true; Close(); quitting = false; });
         NetworkChange.NetworkAddressChanged += delegate { Post(ShowAddress); };
 
-        SetState(State.Off, "Disconnected", "Connect to let your phone import songs");
+        ShowOff();
         ShowImport(null);
         Look.DarkFrame(this); // creates the window, which MeasureImports reports back to
         MeasureImports();
@@ -149,11 +146,30 @@ class ServerApp : Form
         parent.Controls.Add(c);
     }
 
-    void AddSwitch(string text, int y, bool on, Action<bool> changed)
+    // The settings page is six rows of the same height: a name, a line that explains it, and something to press.
+    const int Row = 56;
+
+    Toggle AddSwitch(int row, string text, string note, bool on, Action<bool> changed)
     {
-        var toggle = new Toggle { Text = text, Checked = on };
+        var toggle = new Toggle { Text = text, Note = note, Checked = on };
         toggle.CheckedChanged += delegate { changed(toggle.Checked); };
-        Place(options, toggle, 0, y, 512, 48, AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right);
+        Place(settings, toggle, 0, row * Row, 512, Row, AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right);
+        return toggle;
+    }
+
+    void AddRow(int row, string text, Words note)
+    {
+        Words name = Line();
+        name.Text = text;
+        Place(settings, name, 0, row * Row + 8, 400, 20, AnchorStyles.Top | AnchorStyles.Left);
+        Place(settings, note, 0, row * Row + 28, 296, 20, AnchorStyles.Top | AnchorStyles.Left, Look.Small, Look.Dim);
+    }
+
+    FlatButton AddButton(int row, string text, string spokenName, int x, int width)
+    {
+        var button = new FlatButton { Text = text, AccessibleName = spokenName };
+        Place(settings, button, x, row * Row + 12, width, 32, AnchorStyles.Top | AnchorStyles.Right);
+        return button;
     }
 
     // The settings that differ from the defaults, one word per line.
@@ -176,33 +192,34 @@ class ServerApp : Form
         status.Text = title;
         status.ForeColor = next == State.Failed ? Look.Danger : Look.Ink;
         detail.Text = text;
-        connect.Text = next == State.On ? "Disconnect" : active ? "Cancel" : "Connect";
+        connect.Text = next == State.On ? "Disconnect" : active ? "Cancel" : next == State.Failed ? "Try again" : "Connect";
         connect.Primary = !active;
-        strings.Lit = next == State.On;
+        dot.Color = next == State.On ? Look.Mint : next == State.Failed ? Look.Danger : Look.Track;
+        foreach (Step s in main.Controls.OfType<Step>()) s.Active = next == State.On;
         ShowAddress();
-        ShowProcessNote();
+        ShowGraphicsNote();
     }
+
+    void ShowOff() { SetState(State.Off, "Disconnected", "Press Connect so your phone can use this PC to make bass tabs."); }
 
     void ShowAddress()
     {
         string own = state == State.On ? Address() : null;
-        address.Text = own ?? (state == State.On ? "No network" : "Shown when connected");
-        address.ForeColor = own != null ? Look.Ink : Look.Dim;
-        address.Font = own != null ? Look.Mono : Look.Body;
+        address.Text = own ?? (state == State.On ? "This PC is not on a network" : "Connect first to see it");
+        address.Font = own != null ? Look.Mono : Look.Small;
         copy.Enabled = own != null;
     }
 
-    void ShowProcessNote()
+    void ShowGraphicsNote()
     {
-        processNote.Text = state == State.On && processorOnly != Setting("cpu") ? "From the next connect" : "";
+        graphics.Note = state == State.On && processorOnly != Setting("cpu")
+            ? "Changes the next time you connect" : "Faster on PCs with an NVIDIA card. Turn off if songs fail";
     }
 
-    void ShowLog(bool on)
+    void ShowPage(Control page)
     {
-        log.Visible = on;
-        options.Visible = !on;
-        section.Text = on ? "Log" : "Options";
-        view.Text = on ? "Show options" : "Show log";
+        foreach (Control each in new Control[] { main, settings, log }) each.Visible = each == page;
+        view.Text = page == main ? "Settings" : "Back";
     }
 
     /// Shows the import that is furthest along, or how the last one ended.
@@ -213,20 +230,20 @@ class ServerApp : Form
         clear.Enabled = now == null;
         if (now != null)
         {
-            song.Text = now.title == "" ? "New import" : now.title;
+            song.Text = now.title == "" ? "New song" : now.title;
             step.Text = now.stepLabel + (imports.Count > 1 ? ", " + (imports.Count - 1) + " more waiting" : "");
             percent.Text = now.progress + "%";
             progress.Value = now.progress;
         }
         else if (last != null)
         {
-            song.Text = last.title == "" ? "Last import" : last.title;
+            song.Text = last.title == "" ? "Last song" : last.title;
             step.Text = last.stepLabel;
         }
         else
         {
-            song.Text = "No imports yet";
-            step.Text = "Songs you import on your phone show here";
+            song.Text = "No song yet";
+            step.Text = "Add one on your phone and watch it here";
         }
     }
 
@@ -249,14 +266,14 @@ class ServerApp : Form
             }
             catch (IOException) { } // a file went away while counting; the next import counts again
             catch (UnauthorizedAccessException) { }
-            string size = bytes == 0 ? "None" : bytes < 1e9 ? Math.Ceiling(bytes / 1e6) + " MB" : (bytes / 1e9).ToString("0.0") + " GB";
+            string size = bytes == 0 ? "None" : (bytes < 1e9 ? Math.Ceiling(bytes / 1e6) + " MB" : (bytes / 1e9).ToString("0.0") + " GB") + " of space used";
             Post(delegate { saved.Text = size; });
         }) { IsBackground = true }.Start();
     }
 
     void ClearImports()
     {
-        if (!Confirm("Delete the audio and tabs saved on this PC? Songs marked Offline ready on your phone stay there. Any other song will lose its audio.") || imports.Count > 0) return;
+        if (!Confirm("Delete the songs kept on this PC?\n\nSongs that say Offline ready on your phone are safe. Any other song will lose its sound.") || imports.Count > 0) return;
         try
         {
             if (Directory.Exists(Jobs))
@@ -272,12 +289,12 @@ class ServerApp : Form
 
     bool Confirm(string question)
     {
-        return MessageBox.Show(this, question, Text, MessageBoxButtons.OKCancel, MessageBoxIcon.None, MessageBoxDefaultButton.Button2) == DialogResult.OK;
+        return MessageBox.Show(this, question, Text, MessageBoxButtons.YesNo, MessageBoxIcon.None, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
     }
 
     bool MayStop()
     {
-        return imports.Count == 0 || Confirm("A song is still importing. Stop it? You would have to import it again.");
+        return imports.Count == 0 || Confirm("This PC is still working on a song. Stop it?\n\nYou would have to add the song again on your phone.");
     }
 
     void Reveal()
@@ -321,7 +338,7 @@ class ServerApp : Form
             {
                 Prepare();
                 Serve();
-                reason = "The log may say why. Connect to try again.";
+                reason = "Press Try again. If it keeps happening, open Settings and show the technical details to someone who can help.";
             }
             catch (Exception e) { reason = e.Message; }
             Post(delegate
@@ -330,13 +347,13 @@ class ServerApp : Form
                 imports.Clear();
                 if (stopped != null)
                 {
-                    stopped.stepLabel = "Stopped before it finished, import it again";
+                    stopped.stepLabel = "Stopped before it was done. Add it again on your phone";
                     ShowImport(stopped);
                 }
-                if (cancelled) SetState(State.Off, "Disconnected", "Connect to let your phone import songs");
+                if (cancelled) ShowOff();
                 else
                 {
-                    SetState(State.Failed, state == State.On ? "The server stopped" : "Could not connect", reason);
+                    SetState(State.Failed, state == State.On ? "Stopped working" : "Could not connect", reason);
                     if (tray.Visible) Reveal();
                 }
                 connect.Enabled = true;
@@ -358,7 +375,7 @@ class ServerApp : Form
     void Prepare()
     {
         if (IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(l => l.Port == Port))
-            throw new Exception("Port " + Port + " is already in use. The server may already be open in another window.");
+            throw new Exception("Another program is in the way. Restart this PC, then try again. (Port " + Port + " is in use.)");
 
         Install("uv", "astral-sh.uv", () => Find("uv.exe") != null);
         Install("ffmpeg", "Gyan.FFmpeg", () => Find("ffmpeg.exe") != null);
@@ -370,8 +387,8 @@ class ServerApp : Form
         string marker = Path.Combine(Data, "venv", "installed.txt");
         string requirements = Path.Combine(Backend, "requirements.txt");
         if (File.Exists(marker) && File.ReadAllText(marker) == File.ReadAllText(requirements)) return;
-        Report("Setting up", "The first time downloads several GB, so it can take a while.\nAfter that, connecting takes about a minute.");
-        const string failed = "Setup did not finish. Check your internet connection and free disk space, then try again.";
+        Report("Getting ready", "The first time downloads several GB and can take a while. You can keep using your PC, but leave this window open. Next time takes about a minute.");
+        const string failed = "Getting ready did not finish. Check that you are online and that your disk is not full, then try again.";
         // Always from scratch: a setup that was cancelled halfway can look complete. Downloads are kept by uv.
         if (Run(Find("uv.exe"), "venv --python 3.11 --clear \"" + Path.Combine(Data, "venv") + "\"") != 0)
             throw new Exception(failed);
@@ -383,7 +400,7 @@ class ServerApp : Form
 
     void Serve()
     {
-        Report("Connecting", "If Windows asks about the firewall, choose Allow");
+        Report("Connecting", "This takes about a minute. If Windows asks about the firewall, choose Allow.");
         Run(Python, "-m uvicorn main:app --host 0.0.0.0 --port " + Port);
     }
 
@@ -394,9 +411,9 @@ class ServerApp : Form
         if (isInstalled()) return;
         string winget = Find("winget.exe");
         if (winget == null) throw new Exception("Install \"App Installer\" from the Microsoft Store, then try again.");
-        Report("Installing " + name, "Windows may ask for permission");
+        Report("Getting ready", "Adding " + name + ", which this app needs. If Windows asks for permission, choose Yes.");
         Run(winget, "install --id " + package + " --exact --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity");
-        if (!isInstalled()) throw new Exception(name + " could not be installed. Check your internet connection, then try again.");
+        if (!isInstalled()) throw new Exception("This app needs " + name + ", and it could not be added. Check that you are online, then try again.");
     }
 
     /// The registry is read each time because installers change it while this app is open.
@@ -480,7 +497,7 @@ class ServerApp : Form
             log.AppendText(line.Trim() + Environment.NewLine);
         });
         if (line.Contains("Application startup complete"))
-            Post(delegate { if (!cancelled) SetState(State.On, "Connected", "Open Bass Tab Studio on your phone and tap Find my PC.\nBoth need to be on the same Wi-Fi or network."); });
+            Post(delegate { if (!cancelled) SetState(State.On, "Connected", "Your phone can use this PC now. Keep both on the same Wi-Fi."); });
     }
 
     static string Address()

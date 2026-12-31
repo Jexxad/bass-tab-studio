@@ -194,7 +194,7 @@ export default function Home() {
 
       {!backendUrl && (
         <Pressable accessibilityRole="button" onPress={() => setSheet('server')} style={st.notice}>
-          <Text style={{ color: C.warn, fontSize: 14, fontFamily: F.sans, flex: 1 }}>Connect a server to import songs</Text>
+          <Text style={{ color: C.warn, fontSize: 14, fontFamily: F.sans, flex: 1 }}>Connect your PC to add songs</Text>
           <Ionicons name="chevron-forward" size={20} color={C.warn} />
         </Pressable>
       )}
