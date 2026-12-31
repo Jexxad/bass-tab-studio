@@ -131,6 +131,6 @@ After changing the solver or the AlphaTex exporter, change both languages and ru
 
 ## Credits
 
-Built on [Demucs](https://github.com/adefossez/demucs), [Basic Pitch](https://github.com/spotify/basic-pitch), [librosa](https://librosa.org), [alphaTab](https://alphatab.net), [PyGuitarPro](https://github.com/Perlence/PyGuitarPro) and [yt-dlp](https://github.com/yt-dlp/yt-dlp). Interface polished with [unslop](https://x.com/heydamir) by Damir Sokolovsky, CC BY 4.0.
+Built on [Demucs](https://github.com/adefossez/demucs), [Basic Pitch](https://github.com/spotify/basic-pitch), [librosa](https://librosa.org), [alphaTab](https://alphatab.net), [PyGuitarPro](https://github.com/Perlence/PyGuitarPro) and [yt-dlp](https://github.com/yt-dlp/yt-dlp).
 
 Only import recordings you have the right to use.
