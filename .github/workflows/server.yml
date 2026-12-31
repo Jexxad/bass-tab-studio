@@ -42,11 +42,12 @@ jobs:
           $dir = "$env:LOCALAPPDATA\Programs\Bass Tab Studio Server"
           $app = Start-Process "$dir\BassTabStudioServer.exe" -PassThru
           Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          Add-Type -Namespace Win32 -Name Window -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);'
           function Get-Parts { [Windows.Automation.AutomationElement]::FromHandle((Get-Process -Id $app.Id).MainWindowHandle).FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) }
           function Push-Button($name) {
             $button = Get-Parts | Where-Object { $_.Current.Name -eq $name } | Select-Object -First 1
             if (-not $button) { throw "There is no $name button" }
-            $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+            [Win32.Window]::PostMessage($button.Current.NativeWindowHandle, 0xF5, 0, 0) | Out-Null # BM_CLICK; UI Automation cannot press custom-drawn buttons
           }
           function Test-Port { [bool](Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue) }
           function Read-Log {
