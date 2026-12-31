@@ -15,16 +15,27 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
+      # Build machines ship with it off; people's PCs do not. First, so a failure shows at once.
+      - name: Turn Microsoft Defender on
+        run: |
+          $policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Advanced Threat Protection'
+          Get-ItemProperty $policy -ErrorAction SilentlyContinue | Format-List *Defender*
+          Remove-ItemProperty $policy ForceDefenderPassiveMode -ErrorAction SilentlyContinue
+          Get-MpPreference | Select-Object -ExpandProperty ExclusionPath -ErrorAction SilentlyContinue | ForEach-Object { Remove-MpPreference -ExclusionPath $_ }
+          foreach ($i in 1..12) {
+            Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false -MAPSReporting Advanced -SubmitSamplesConsent NeverSend
+            Start-Service WinDefend -ErrorAction SilentlyContinue
+            $state = Get-MpComputerStatus
+            if ($state.RealTimeProtectionEnabled -and $state.BehaviorMonitorEnabled) { break }
+            Start-Sleep 5
+          }
+          $state | Format-List AMRunningMode, AMServiceEnabled, RealTimeProtectionEnabled, BehaviorMonitorEnabled, AntivirusSignatureLastUpdated
+          Get-Service WinDefend | Format-List Status, StartType
+          if (-not ($state.RealTimeProtectionEnabled -and $state.BehaviorMonitorEnabled)) { throw 'Microsoft Defender is still off, so this run would prove nothing' }
       - name: Build
         run: |
           choco install ffmpeg innosetup --no-progress -y | Select-Object -Last 3
           ./desktop/build.ps1
-      # Build machines ship with it off; people's PCs do not.
-      - name: Turn Microsoft Defender on
-        run: |
-          Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -MAPSReporting Advanced -SubmitSamplesConsent NeverSend
-          Get-MpPreference | Select-Object -ExpandProperty ExclusionPath -ErrorAction SilentlyContinue | ForEach-Object { Remove-MpPreference -ExclusionPath $_ }
-          Get-MpComputerStatus | Format-List RealTimeProtectionEnabled, BehaviorMonitorEnabled, AntivirusSignatureLastUpdated
       - name: Install, start and transcribe with the app
         run: |
           Start-Process desktop\out\BassTabStudioServer-Setup.exe -ArgumentList '/VERYSILENT', '/CURRENTUSER' -Wait
@@ -68,6 +79,7 @@ jobs:
       - name: Check that Defender found nothing
         if: always()
         run: |
+          if (-not (Get-MpComputerStatus).RealTimeProtectionEnabled) { throw 'Microsoft Defender went off during the run' }
           $found = Get-MpThreatDetection
           $found | Format-List InitialDetectionTime, ThreatID, Resources
           Get-MpThreat | Format-List ThreatName
