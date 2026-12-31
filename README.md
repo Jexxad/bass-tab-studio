@@ -134,3 +134,7 @@ After changing the solver or the AlphaTex exporter, change both languages and ru
 Built on [Demucs](https://github.com/adefossez/demucs), [Basic Pitch](https://github.com/spotify/basic-pitch), [librosa](https://librosa.org), [alphaTab](https://alphatab.net), [PyGuitarPro](https://github.com/Perlence/PyGuitarPro) and [yt-dlp](https://github.com/yt-dlp/yt-dlp).
 
 Only import recordings you have the right to use.
+
+## License
+
+[MIT](LICENSE). The libraries and models it uses keep their own licenses.
