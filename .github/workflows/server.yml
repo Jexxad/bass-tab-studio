@@ -41,20 +41,28 @@ jobs:
           Start-Process desktop\out\BassTabStudioServer-Setup.exe -ArgumentList '/VERYSILENT', '/CURRENTUSER' -Wait
           $dir = "$env:LOCALAPPDATA\Programs\Bass Tab Studio Server"
           $app = Start-Process "$dir\BassTabStudioServer.exe" -PassThru
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          function Get-Parts { [Windows.Automation.AutomationElement]::FromHandle((Get-Process -Id $app.Id).MainWindowHandle).FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) }
+          function Push-Button($name) {
+            $button = Get-Parts | Where-Object { $_.Current.Name -eq $name } | Select-Object -First 1
+            if (-not $button) { throw "There is no $name button" }
+            $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+          }
+          function Test-Port { [bool](Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue) }
           function Read-Log {
-            Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-            $root = [Windows.Automation.AutomationElement]::FromHandle((Get-Process -Id $app.Id).MainWindowHandle)
-            $root.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object {
+            Get-Parts | ForEach-Object {
               $_.Current.Name
               $value = $null
               if ($_.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref]$value)) { $value.Current.Value }
             }
           }
+          Start-Sleep 5
+          Push-Button 'Show log'
           $up = $false
           foreach ($i in 1..180) {
             Start-Sleep 10
             try { $health = Invoke-RestMethod http://localhost:8000/health -TimeoutSec 5; $up = $true; break } catch {}
-            if (Read-Log | Select-String -Quiet '^Not running$') { break }
+            if (Read-Log | Select-String -Quiet '^Could not connect$') { break }
           }
           Read-Log
           if (-not $up) { throw 'The server did not start' }
@@ -69,9 +77,20 @@ jobs:
           Read-Log | Select-Object -Last 3
           if ($job.status -ne 'completed' -or -not $job.result.notes.Count) { throw 'The transcription failed' }
 
+          if (-not (Read-Log | Select-String -Quiet '100% Done')) { throw 'The window did not show the import' }
+
+          Push-Button 'Disconnect'
+          Start-Sleep 8
+          if (Test-Port) { throw 'Disconnect left the server running' }
+          if (-not (Read-Log | Select-String -Quiet '^Disconnected$')) { throw 'The window does not say Disconnected' }
+          Push-Button 'Connect'
+          foreach ($i in 1..60) { Start-Sleep 3; if (Read-Log | Select-String -Quiet '^Connected$') { break } }
+          if (-not (Test-Port)) { throw 'Connect did not start the server again' }
+          'Disconnect and Connect work'
+
           $app.CloseMainWindow() | Out-Null
           Start-Sleep 8
-          if (Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue) { throw 'Closing the app left the server running' }
+          if (Test-Port) { throw 'Closing the app left the server running' }
 
           Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT' -Wait
           Start-Sleep 5

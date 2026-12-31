@@ -1,7 +1,7 @@
 [Setup]
 AppId={{6B0C0D0E-6C53-4B6B-9E0F-5A2C1D7F3B11}
 AppName=Bass Tab Studio Server
-AppVersion=1.0.0
+AppVersion=1.1.0
 AppPublisher=Jexxad
 AppPublisherURL=https://github.com/Jexxad/bass-tab-studio
 DefaultDirName={autopf}\Bass Tab Studio Server
@@ -20,6 +20,7 @@ WizardStyle=modern
 
 [Files]
 Source: "out\BassTabStudioServer.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "fonts\*"; DestDir: "{app}\fonts"; Flags: ignoreversion
 Source: "..\backend\main.py"; DestDir: "{app}\backend"; Flags: ignoreversion
 Source: "..\backend\pipeline.py"; DestDir: "{app}\backend"; Flags: ignoreversion
 Source: "..\backend\fretboard_solver.py"; DestDir: "{app}\backend"; Flags: ignoreversion

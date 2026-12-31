@@ -27,10 +27,13 @@ def test_rejects_bad_files_and_ids():
     assert client.get(f"/api/status/{uuid.uuid4()}").status_code == 404
 
 
-def test_unreadable_audio_fails_with_a_message_and_cleans_up():
+def test_unreadable_audio_fails_with_a_message_and_cleans_up(capsys):
     job = upload().json()["job_id"]
     status = client.get(f"/api/status/{job}").json()
     assert (status["status"], status["stepLabel"]) == ("failed", "No readable audio track was found in this file")
+    # The Windows app reads this line, see OnLine in desktop/ServerApp.cs.
+    last = [line for line in capsys.readouterr().out.splitlines() if line.startswith("IMPORT ")][-1]
+    assert json.loads(last[7:]) == {"id": job, "title": "a", **status}
     assert [p.name for p in (main.JOBS_DIR / job).iterdir()] == ["status.json"]
     assert client.get(f"/api/export/{job}/gp5").status_code == 409
 

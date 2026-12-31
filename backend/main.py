@@ -98,8 +98,10 @@ def load_status(job_id: uuid.UUID) -> dict:
         raise HTTPException(404, "Unknown job") from None
 
 
-def set_status(job_id: str, status: str, progress: int, label: str, result: dict | None = None) -> None:
+def set_status(job_id: str, status: str, progress: int, label: str, result: dict | None = None, title: str = "") -> None:
     value = {"status": status, "progress": progress, "stepLabel": label}
+    # The Windows app reads these lines to show the import. One write, so lines from two threads cannot mix.
+    print("IMPORT " + json.dumps({"id": job_id, "title": title, **value}) + "\n", end="", flush=True)
     if result is not None:
         value["result"] = result
     active[job_id] = value
@@ -109,8 +111,8 @@ def set_status(job_id: str, status: str, progress: int, label: str, result: dict
 
 
 def run_job(job_id: str, tuning: dict, title: str, source: Path | None, url: str | None) -> None:
-    def report(status: str, progress: int, label: str) -> None:
-        set_status(job_id, status, progress, label)
+    def report(status: str, progress: int, label: str, result: dict | None = None) -> None:
+        set_status(job_id, status, progress, label, result, title)
 
     try:
         if url:
@@ -118,12 +120,12 @@ def run_job(job_id: str, tuning: dict, title: str, source: Path | None, url: str
             source, title = download(url, JOBS_DIR / job_id)
         with gpu_lock:
             song = transcribe(job_id, JOBS_DIR / job_id, source, title, tuning, report)
-        set_status(job_id, "completed", 100, "Done", song)
+        report("completed", 100, "Done", song)
     except PipelineError as e:
-        set_status(job_id, "failed", 100, str(e))
+        report("failed", 100, str(e))
     except Exception:
         traceback.print_exc()
-        set_status(job_id, "failed", 100, "Something went wrong on the server while transcribing")
+        report("failed", 100, "Something went wrong on the server while transcribing")
 
 
 def new_job() -> str:
