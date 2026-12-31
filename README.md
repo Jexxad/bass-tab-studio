@@ -1,10 +1,66 @@
-# Bass Tab Studio
+<p align="center">
+  <img src="mobile/assets/icon.png" width="112" alt="Bass Tab Studio icon: a bass headstock whose strings curl into a bass clef">
+</p>
 
-Turn any song into an interactive bass tab on Android. Import an audio or video file or paste a link; the server isolates the bass, transcribes it and works out where to play it. The song then lives on your phone, playable offline.
+<h1 align="center">Bass Tab Studio</h1>
 
-- `backend/`: FastAPI, Demucs, Basic Pitch, librosa and a Viterbi fretboard solver
-- `mobile/`: Expo SDK 54 app (the last SDK that supports `expo-av`)
-- `fixtures/parity.json`: shared cases that keep the Python and TypeScript solvers identical
+<p align="center">
+  Turn a recording into a bass tab you can slow down, loop and correct on your Android phone.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Jexxad/bass-tab-studio/actions/workflows/ci.yml"><img src="https://github.com/Jexxad/bass-tab-studio/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+</p>
+
+<p align="center">
+  <img src="docs/images/home.png" width="32%" alt="Library screen with tuning choices, an import in progress and two songs ready offline">
+  <img src="docs/images/player.png" width="32%" alt="Player looping one bar, with the tab above a rosewood fretboard showing the current and next note">
+  <img src="docs/images/tuning.png" width="32%" alt="Tuning builder set to five-string BEADG">
+</p>
+
+Import an audio or video file, or paste a link. A server you run isolates the bass, finds the notes and the beat, and works out where to play them on the neck. The song is then saved on your phone and plays without the server.
+
+[Features](#features) · [How it works](#how-it-works) · [Run the server](#1-run-the-server) · [Get the app](#2-get-the-app) · [API](#api) · [Tests](#tests)
+
+## Features
+
+- **Play along.** The tab scrolls with the recording, and the fretboard shows the current note in mint and the next one as a violet ring.
+- **Practice.** Change speed from 25% to 150% at the same pitch, loop any section, and nudge the tab if it runs early or late.
+- **Mix.** Hear the full song, only the bass or everything but the bass, or blend the two.
+- **Retune.** Switch between EADG, Drop D and BEADG, or set each string yourself on 4 or 5 strings. Every note gets a new position on the phone itself.
+- **Correct.** Tap a note to change its fret, string or technique, or to delete it.
+- **Export.** Share a PDF, a Guitar Pro 5 file or AlphaTex, with your edits included. Only Guitar Pro needs the server.
+
+<p align="center">
+  <img src="docs/images/selected.png" width="32%" alt="A selected note, highlighted in the tab and on the fretboard">
+  <img src="docs/images/editor.png" width="32%" alt="Note editor with fret, string and technique controls">
+</p>
+
+<p align="center"><sub>Screenshots show sample songs in a browser preview of the app.</sub></p>
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[File or link] --> B[ffmpeg / yt-dlp<br>extract audio]
+  B --> C[Demucs<br>isolate the bass]
+  B --> D[librosa<br>track the beat]
+  C --> E[Basic Pitch<br>detect notes]
+  D --> F[Snap to 16th notes]
+  E --> F
+  F --> G[Fretboard solver<br>pick string and fret]
+  G --> H[Phone<br>tab and audio, offline]
+```
+
+The solver looks at the whole line at once and picks the positions that need the least hand movement. It exists in Python for the server and in TypeScript for retuning on the phone.
+
+**What to expect:** a transcription is a strong first draft, not a finished score. It can add or miss notes, mark ordinary legato playing as slides, or start the bar on the wrong beat. Songs are written in 4/4 at 16th-note resolution, and recordings can be up to 15 minutes long.
+
+| Folder | Contents |
+| --- | --- |
+| `backend/` | FastAPI server, audio pipeline, solver, exporters and Modal deployment |
+| `mobile/` | Expo SDK 54 app (the last SDK that supports `expo-av`) |
+| `fixtures/` | Shared cases that keep the Python and TypeScript solvers identical |
 
 ## 1. Run the server
 
@@ -36,7 +92,7 @@ Use the printed `https://...modal.run` address in the app. YouTube often blocks 
 
 ## 2. Get the app
 
-Download `bass-tab-studio.apk` from the **Latest APK** release and install it. To rebuild it: GitHub > Actions > **Android APK** > Run workflow. It is signed with a debug key, so it is for sideloading only.
+Download `bass-tab-studio.apk` from [Releases](https://github.com/Jexxad/bass-tab-studio/releases) and install it. To build a fresh one in your own fork: GitHub > Actions > **Android APK** > Run workflow. It is signed with a debug key, so it is for sideloading only.
 
 To develop locally with the Android SDK and JDK 17:
 
@@ -72,3 +128,9 @@ cd mobile && npm run typecheck && npm test
 ```
 
 After changing the solver or the AlphaTex exporter, change both languages and run `python backend/tests/make_fixture.py`. The Android workflow also runs the whole app on an emulator (`mobile/e2e`).
+
+## Credits
+
+Built on [Demucs](https://github.com/adefossez/demucs), [Basic Pitch](https://github.com/spotify/basic-pitch), [librosa](https://librosa.org), [alphaTab](https://alphatab.net), [PyGuitarPro](https://github.com/Perlence/PyGuitarPro) and [yt-dlp](https://github.com/yt-dlp/yt-dlp). Interface polished with [unslop](https://x.com/heydamir) by Damir Sokolovsky, CC BY 4.0.
+
+Only import recordings you have the right to use.
