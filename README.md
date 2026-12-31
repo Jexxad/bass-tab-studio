@@ -36,7 +36,7 @@ Use the printed `https://...modal.run` address in the app. YouTube often blocks 
 
 ## 2. Get the app
 
-GitHub > Actions > **Android APK** > Run workflow, then download the `bass-tab-studio-apk` artifact and install it. It is signed with a debug key, so it is for sideloading only.
+Download `bass-tab-studio.apk` from the **Latest APK** release and install it. To rebuild it: GitHub > Actions > **Android APK** > Run workflow. It is signed with a debug key, so it is for sideloading only.
 
 To develop locally with the Android SDK and JDK 17:
 

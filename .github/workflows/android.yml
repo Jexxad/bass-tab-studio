@@ -1,15 +1,28 @@
-# Builds an installable APK and drives it on an emulator. Run it from the Actions tab or push a v* tag.
+# Builds an installable APK, publishes it as the "apk-latest" release, then drives it on an emulator.
+# Releases, not workflow artifacts: those count against a small account-wide storage quota.
 name: Android APK
 on:
   workflow_dispatch:
-  push:
-    tags: ["v*"]
+    inputs:
+      build:
+        description: Build a new APK (off reruns only the emulator test on the published one)
+        type: boolean
+        default: true
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
 
 jobs:
   apk:
+    if: inputs.build
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -24,22 +37,36 @@ jobs:
       - run: npx expo prebuild --platform android --no-install
         working-directory: mobile
       # Signed with Expo's debug key: fine for sideloading, not for the Play Store.
-      - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon
+      # The default 512 MB metaspace runs out and stalls the build.
+      - run: >
+          ./gradlew assembleRelease --no-daemon
+          -PreactNativeArchitectures=arm64-v8a,x86_64
+          "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1536m"
         working-directory: mobile/android
-      - uses: actions/upload-artifact@v7
-        with:
-          name: bass-tab-studio-apk
-          path: mobile/android/app/build/outputs/apk/release/app-release.apk
-
-      - name: Prepare emulator test
+      - name: Publish
         run: |
+          mv mobile/android/app/build/outputs/apk/release/app-release.apk bass-tab-studio.apk
+          gh release view apk-latest > /dev/null 2>&1 ||
+            gh release create apk-latest --prerelease --target "$GITHUB_SHA" --title "Latest APK"
+          gh release edit apk-latest --notes "Built from $GITHUB_SHA"
+          gh release upload apk-latest bass-tab-studio.apk --clobber
+
+  emulator:
+    needs: apk
+    if: always() && (needs.apk.result == 'success' || needs.apk.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Prepare
+        run: |
+          gh release download apk-latest -p bass-tab-studio.apk -D mobile/e2e/out
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sudo apt-get update && sudo apt-get install -y ffmpeg
           pip install --break-system-packages PyGuitarPro==0.11
           curl -fsSL https://get.maestro.mobile.dev | MAESTRO_VERSION=2.14.0 bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
-          mkdir -p mobile/e2e/out
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -48,6 +75,8 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: bash mobile/e2e/run.sh
-      - uses: actions/upload-artifact@v7
+      - name: Publish screenshots and logs
         if: always()
-        with: { name: emulator-test, path: mobile/e2e/out }
+        run: |
+          tar czf emulator-test.tar.gz --exclude='*.apk' -C mobile/e2e out
+          gh release upload apk-latest emulator-test.tar.gz --clobber
