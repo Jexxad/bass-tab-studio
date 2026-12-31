@@ -24,8 +24,8 @@ appId: com.jexxad.basstabstudio
 - extendedWaitUntil: { visible: { text: "Play", enabled: true }, timeout: 60000 }
 - waitForAnimationToEnd: { timeout: 8000 }
 - takeScreenshot: out/4-player
-- tapOn: "Play"
-- extendedWaitUntil: { visible: "Pause", timeout: 10000 }
+- tapOn: { text: "Play", waitToSettleTimeoutMs: 500, retryTapIfNoChange: false }
+- extendedWaitUntil: { visible: "Pause", timeout: 60000 }
 - waitForAnimationToEnd: { timeout: 6000 }
 - takeScreenshot: out/5-playing
 - tapOn: "Pause"
@@ -40,8 +40,8 @@ appId: com.jexxad.basstabstudio
 - extendedWaitUntil: { visible: "Open Emulator Groove", timeout: 60000 }
 - tapOn: "Open Emulator Groove"
 - extendedWaitUntil: { visible: { text: "Play", enabled: true }, timeout: 60000 }
-- tapOn: "Play"
-- extendedWaitUntil: { visible: "Pause", timeout: 10000 }
+- tapOn: { text: "Play", waitToSettleTimeoutMs: 500, retryTapIfNoChange: false }
+- extendedWaitUntil: { visible: "Pause", timeout: 60000 }
 - waitForAnimationToEnd: { timeout: 6000 }
 - takeScreenshot: out/7-offline-playing
 - tapOn: "Pause"

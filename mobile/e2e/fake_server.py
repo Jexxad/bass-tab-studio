@@ -18,7 +18,8 @@ from fretboard_solver import solve  # noqa: E402
 
 JOB = "11111111-2222-4333-8444-555555555555"
 STAGES = [("downloading", 5), ("separating", 30), ("transcribing", 70), ("solving", 92)]
-BPM, SECONDS = 100, 40
+# Long enough to still be playing once Maestro, which waits for a still screen, gets to look.
+BPM, SECONDS = 100, 300
 root = Path(tempfile.mkdtemp())
 started = 0.0
 
@@ -28,7 +29,7 @@ def song() -> dict:
     slot = 60 / BPM / 4
     notes = [{"id": f"n{i}", "startTime": i * 2 * slot, "duration": 2 * slot, "measure": i // 8 + 1, "beat": i % 8 * 2,
               "midi": line[i % 8], "string": 1, "fret": 0, "technique": "slide" if i % 8 == 3 else "normal"}
-             for i in range(128)]
+             for i in range(1000)]
     strings = [43, 38, 33, 28]
     result = {"id": JOB, "title": "Emulator Groove", "durationSec": SECONDS, "bpm": BPM, "timeSignature": "4/4",
               "tuning": {"name": "EADG", "strings": strings}, "notes": solve(notes, strings, BPM),
