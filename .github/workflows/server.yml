@@ -32,6 +32,8 @@ jobs:
           $state | Format-List AMRunningMode, AMServiceEnabled, RealTimeProtectionEnabled, BehaviorMonitorEnabled, AntivirusSignatureLastUpdated
           Get-Service WinDefend | Format-List Status, StartType
           if (-not ($state.RealTimeProtectionEnabled -and $state.BehaviorMonitorEnabled)) { throw 'Microsoft Defender is still off, so this run would prove nothing' }
+      - name: Test the button helper
+        run: ./desktop/test-push-button.ps1
       - name: Build
         run: |
           choco install ffmpeg innosetup --no-progress -y | Select-Object -Last 3
@@ -42,10 +44,15 @@ jobs:
           $dir = "$env:LOCALAPPDATA\Programs\Bass Tab Studio Server"
           $app = Start-Process "$dir\BassTabStudioServer.exe" -PassThru
           Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-          Add-Type -Namespace Win32 -Name Window -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);'
+          Add-Type -Namespace Win32 -Name Window -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l); [DllImport("oleacc.dll")] public static extern int AccessibleObjectFromWindow(IntPtr window, uint id, ref Guid type, [MarshalAs(UnmanagedType.IDispatch)] out object found);'
+          # The name a screen reader says. UI Automation in PowerShell 7 only sees the text drawn on a .NET Framework control.
+          function Get-SpokenName($window) {
+            $type = [guid]'00020400-0000-0000-C000-000000000046'; $found = $null
+            if ([Win32.Window]::AccessibleObjectFromWindow($window, 4294967292, [ref]$type, [ref]$found) -eq 0) { try { $found.accName(0) } catch [ArgumentNullException] { } } # a panel has no name
+          }
           function Get-Parts { [Windows.Automation.AutomationElement]::FromHandle((Get-Process -Id $app.Id).MainWindowHandle).FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) }
           function Push-Button($name) {
-            $button = Get-Parts | Where-Object { $_.Current.Name -eq $name } | Select-Object -First 1
+            $button = Get-Parts | Where-Object { (Get-SpokenName $_.Current.NativeWindowHandle) -eq $name } | Select-Object -First 1
             if (-not $button) { throw "There is no $name button" }
             [Win32.Window]::PostMessage($button.Current.NativeWindowHandle, 0xF5, 0, 0) | Out-Null # BM_CLICK; UI Automation cannot press custom-drawn buttons
           }
