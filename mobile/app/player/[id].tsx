@@ -277,7 +277,8 @@ function Studio({ song }: { song: Song }) {
           disabled={!!exporting || !tabReady}
           onPress={() => runExport('PDF', async () => {
             if (!web.current) throw new Error('The tab is not ready yet.');
-            await sharePdf(song, await web.current.exportPdfHtml(title));
+            if (!notes.length) throw new Error('There are no bass notes to print.');
+            await sharePdf(song, await web.current.exportPdfHtml(title, toAlphaTex(song, true)));
           })}
         />
         <Button
@@ -297,7 +298,7 @@ function Studio({ song }: { song: Song }) {
           disabled={!!exporting}
           onPress={() => runExport('AlphaTex', () => shareAlphaTex(song))}
         />
-        <Text style={s.body}>Exports include your edits and the current tuning</Text>
+        <Text style={s.body}>Exports include your edits and the current tuning. The PDF leaves out bars with no bass.</Text>
       </Sheet>
     </View>
   );

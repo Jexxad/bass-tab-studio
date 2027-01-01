@@ -220,9 +220,8 @@
       .map(function (s) { return s.textContent; }).join('\n');
   }
 
-  var source = '';
   window.tab = {
-    load: function (tex) { source = tex; api.tex(tex); },
+    load: function (tex) { api.tex(tex); },
     pos: function (slot, follow) {
       if (follow && !following) followedSystem = -1;
       position = slot; following = follow;
@@ -230,8 +229,8 @@
     },
     select: function (slot) { selected = slot; drawSelection(); },
     loop: function (range) { loop = range; drawLoop(); },
-    pdf: function (id, title) {
-      try { exportPdf(id, title, source); } catch (e) { post({ type: 'pdf', id: id, error: String(e.message || e) }); }
+    pdf: function (id, title, tex) {
+      try { exportPdf(id, title, tex); } catch (e) { post({ type: 'pdf', id: id, error: String(e.message || e) }); }
     }
   };
   post({ type: 'loaded' });

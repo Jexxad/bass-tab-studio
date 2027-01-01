@@ -63,6 +63,15 @@ test('a pitch below the tuning moves up an octave and comes back', () => {
   assert.deepEqual(recalculateTab(narrow, BEADG.strings, 100), original);
 });
 
+test('the PDF tab skips silent bars and keeps the bar numbers of the song', () => {
+  // Bass in bar 3, held into bar 4, then silent until bar 7.
+  const song = { title: 't', bpm: 120, tuning: EADG, notes: [note(40, 40, 16), note(96, 43)] };
+  const { score, staff } = parse(toAlphaTex(song, true));
+  assert.deepEqual(score.masterBars.map((bar) => bar.barNumberText), ['3', '4', '7']);
+  assert.ok(staff.bars.every((bar) => bar.voices[0].beats.some((beat) => !beat.isRest)));
+  assert.equal(parse(toAlphaTex(song)).score.masterBars.length, 7);
+});
+
 test('legato marks land on the note before, and only on the same string', () => {
   const at = (string: number, fret: number, n: TabNote) => ({ ...n, string, fret });
   const notes = [

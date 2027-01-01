@@ -53,7 +53,7 @@ Neither app is signed by a store, so Windows and Android may warn about an unkno
 | **Change the tuning** | Switch between EADG, Drop D and BEADG, or set each of 4 or 5 strings yourself. Every note gets a new position. |
 | **Fix mistakes** | Tap a note to change its fret, string or technique, or to delete it. |
 | **Line it up** | Nudge the tab if it runs early or late. |
-| **Share it** | Export a PDF, a Guitar Pro 5 file or AlphaTex, with your edits included. Only Guitar Pro needs the PC. |
+| **Share it** | Export a PDF, a Guitar Pro 5 file or AlphaTex, with your edits included. The PDF leaves out bars with no bass. Only Guitar Pro needs the PC. |
 
 <p align="center">
   <img src="docs/images/selected.png" width="32%" alt="A selected note, highlighted in the tab and on the fretboard">

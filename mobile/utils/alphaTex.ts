@@ -104,7 +104,11 @@ function beatTex({ slots, tones }: Beat): string {
   return (parts.length === 1 ? parts[0] : `(${parts.join(' ')})`) + suffix;
 }
 
-export function toAlphaTex(song: Pick<Transcription, 'title' | 'bpm' | 'tuning' | 'notes'>): string {
+/** `skipSilentBars` leaves out bars without bass; the rest keep the number they have in the song. */
+export function toAlphaTex(
+  song: Pick<Transcription, 'title' | 'bpm' | 'tuning' | 'notes'>,
+  skipSilentBars = false,
+): string {
   const title = song.title.replace(/\\/g, '/').replace(/"/g, "'").replace(/[\n\r]/g, ' ');
   const header = [
     `\\title "${title}"`,
@@ -116,6 +120,10 @@ export function toAlphaTex(song: Pick<Transcription, 'title' | 'bpm' | 'tuning' 
     '\\instrument 33',
     '\\ts 4 4',
   ];
-  const bars = layout(song.notes, song.bpm).map((bar) => bar.map(beatTex).join(' '));
+  const bars = layout(song.notes, song.bpm).flatMap((bar, i) => {
+    const tex = bar.map(beatTex).join(' ');
+    if (!skipSilentBars) return tex;
+    return bar.some((beat) => beat.tones.length) ? `\\barNumber ${i + 1} ${tex}` : [];
+  });
   return `${header.join('\n')}\n${bars.join(' |\n')}\n`;
 }

@@ -24,7 +24,7 @@ interface Props {
 
 export interface AlphaTabHandle {
   setPosition(slot: number, follow: boolean): void;
-  exportPdfHtml(title: string): Promise<string>;
+  exportPdfHtml(title: string, alphaTex: string): Promise<string>;
 }
 
 /** JSON as a JavaScript literal that stays safe inside a script, whatever a song title contains. */
@@ -68,7 +68,7 @@ export const AlphaTabWebView = forwardRef<AlphaTabHandle, Props>(function AlphaT
       setPosition: (slot, follow) => {
         if (ready.current) run(`tab.pos(${slot.toFixed(3)},${follow})`);
       },
-      exportPdfHtml: (title) =>
+      exportPdfHtml: (title, tex) =>
         new Promise<string>((resolve, reject) => {
           if (!ready.current) return reject(new Error('The tab is still loading.'));
           if (pdf.current) return reject(new Error('A PDF export is already running.'));
@@ -80,7 +80,7 @@ export const AlphaTabWebView = forwardRef<AlphaTabHandle, Props>(function AlphaT
           };
           pdf.current = { id, resolve: settle(resolve), reject: settle(reject) };
           const timer = setTimeout(() => pdf.current?.reject(new Error('The PDF export timed out.')), PDF_TIMEOUT_MS);
-          run(`tab.pdf(${id},${literal(title)})`);
+          run(`tab.pdf(${id},${literal(title)},${literal(tex)})`);
         }),
     }),
     [run],
